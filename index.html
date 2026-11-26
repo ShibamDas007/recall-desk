@@ -1,0 +1,2263 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Recall Desk</title>
+  <meta name="theme-color" content="#0E6B66">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <style>
+    /* Layout: one calm centered column (max 880px) under a sticky top bar; nav docks to the bottom on phones. */
+    :root {
+      --bg: #F3F6F7;
+      --surface: #FFFFFF;
+      --sunk: #E8EEF0;
+      --ink: #14212B;
+      --muted: #5A6873;
+      --line: #D6DFE3;
+      --accent: #0E6B66;
+      --accent-ink: #FFFFFF;
+      --accent-soft: #DCEEEB;
+      --good: #2E7A3A;
+      --warn: #A35F00;
+      --bad: #B3261E;
+      --due: #2A57BF;
+      --f-display: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+      --f-body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --f-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+      --r: 10px;
+      color-scheme: light;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0E1417;
+        --surface: #151D21;
+        --sunk: #1B252A;
+        --ink: #E3EAEE;
+        --muted: #93A2AD;
+        --line: #26333A;
+        --accent: #52B9B0;
+        --accent-ink: #04211F;
+        --accent-soft: #123230;
+        --good: #6CC07A;
+        --warn: #E3A33C;
+        --bad: #F08B80;
+        --due: #88A9F2;
+        color-scheme: dark;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0E1417;
+      --surface: #151D21;
+      --sunk: #1B252A;
+      --ink: #E3EAEE;
+      --muted: #93A2AD;
+      --line: #26333A;
+      --accent: #52B9B0;
+      --accent-ink: #04211F;
+      --accent-soft: #123230;
+      --good: #6CC07A;
+      --warn: #E3A33C;
+      --bad: #F08B80;
+      --due: #88A9F2;
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.55 var(--f-body);
+      padding-top: env(safe-area-inset-top, 0px)
+    }
+
+    h1,
+    h2,
+    h3 {
+      font-family: var(--f-display);
+      line-height: 1.2;
+      margin: 0;
+      text-wrap: balance;
+      letter-spacing: -.01em
+    }
+
+    h1 {
+      font-size: 1.7rem
+    }
+
+    h2 {
+      font-size: 1.2rem
+    }
+
+    h3 {
+      font-size: 1rem
+    }
+
+    p {
+      margin: 0
+    }
+
+    a {
+      color: var(--accent)
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px
+    }
+
+    .mono,
+    .num {
+      font-family: var(--f-mono);
+      font-variant-numeric: tabular-nums
+    }
+
+    .muted {
+      color: var(--muted)
+    }
+
+    .small {
+      font-size: .86rem
+    }
+
+    .label {
+      font-size: .72rem;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+      font-weight: 700
+    }
+
+    /* top bar */
+    .bar {
+      position: sticky;
+      top: env(safe-area-inset-top, 0px);
+      z-index: 20;
+      background: var(--bg);
+      border-bottom: 1px solid var(--line)
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto;
+      height: env(safe-area-inset-top, 0px);
+      z-index: 30;
+      background: var(--bg)
+    }
+
+    .bar-in {
+      max-width: 880px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding-block: 10px;
+      padding-left: max(16px, env(safe-area-inset-left, 0px));
+      padding-right: max(16px, env(safe-area-inset-right, 0px))
+    }
+
+    .brand {
+      font-family: var(--f-display);
+      font-weight: 700;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--ink)
+    }
+
+    .brand i {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      background: var(--accent);
+      display: inline-block;
+      position: relative
+    }
+
+    .brand i::after {
+      content: "";
+      position: absolute;
+      inset: 5px 4px;
+      border-top: 2px solid var(--accent-ink);
+      border-bottom: 2px solid var(--accent-ink)
+    }
+
+    nav.main {
+      margin-left: auto;
+      display: flex;
+      gap: 2px
+    }
+
+    nav.main a {
+      text-decoration: none;
+      color: var(--muted);
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: .93rem;
+      position: relative
+    }
+
+    nav.main a:hover {
+      color: var(--ink);
+      background: var(--sunk)
+    }
+
+    nav.main a.on {
+      color: var(--ink);
+      background: var(--sunk)
+    }
+
+    nav.main a .badge {
+      font-family: var(--f-mono);
+      font-size: .7rem;
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-radius: 9px;
+      padding: 0 6px;
+      margin-left: 5px
+    }
+
+    main {
+      max-width: 880px;
+      margin: 0 auto;
+      padding-block: 22px 60px;
+      padding-left: max(16px, env(safe-area-inset-left, 0px));
+      padding-right: max(16px, env(safe-area-inset-right, 0px));
+      display: flex;
+      flex-direction: column;
+      gap: 18px
+    }
+
+    @media (max-width:700px) {
+      nav.main {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        margin: 0;
+        justify-content: space-around;
+        background: var(--surface);
+        border-top: 1px solid var(--line);
+        padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px))
+      }
+
+      nav.main a {
+        font-size: .8rem;
+        padding: 8px 8px;
+        text-align: center;
+        flex: 1
+      }
+
+      main {
+        padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px))
+      }
+
+      h1 {
+        font-size: 1.45rem
+      }
+    }
+
+    /* surfaces */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      padding: 18px
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap
+    }
+
+    .spread {
+      justify-content: space-between
+    }
+
+    .grow {
+      flex: 1;
+      min-width: 0
+    }
+
+    .sep {
+      height: 1px;
+      background: var(--line);
+      border: 0;
+      margin: 4px 0
+    }
+
+    /* buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: .92rem;
+      text-decoration: none;
+      color: var(--ink);
+      transition: background .15s, border-color .15s, transform .05s
+    }
+
+    .btn:hover {
+      background: var(--sunk)
+    }
+
+    .btn:active {
+      transform: translateY(1px)
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink)
+    }
+
+    .btn.primary:hover {
+      filter: brightness(1.08)
+    }
+
+    .btn.ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--muted)
+    }
+
+    .btn.ghost:hover {
+      color: var(--ink);
+      background: var(--sunk)
+    }
+
+    .btn.danger {
+      color: var(--bad)
+    }
+
+    .btn.armed {
+      background: var(--bad);
+      border-color: var(--bad);
+      color: #fff
+    }
+
+    .btn:disabled {
+      opacity: .5;
+      cursor: not-allowed
+    }
+
+    .btn.lg {
+      padding: 13px 22px;
+      font-size: 1.05rem;
+      border-radius: 10px
+    }
+
+    .btn.sm {
+      padding: 5px 10px;
+      font-size: .82rem
+    }
+
+    /* forms */
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0
+    }
+
+    .field>span {
+      font-size: .85rem;
+      font-weight: 700;
+      color: var(--muted)
+    }
+
+    input[type=text],
+    input[type=search],
+    input[type=number],
+    input[type=time],
+    input[type=date],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 11px;
+      min-width: 0
+    }
+
+    textarea {
+      resize: vertical;
+      line-height: 1.6
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft)
+    }
+
+    .write {
+      min-height: 46vh;
+      font-size: 1.02rem;
+      padding: 14px 16px
+    }
+
+    .grid2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px
+    }
+
+    @media (max-width:640px) {
+      .grid2 {
+        grid-template-columns: 1fr
+      }
+    }
+
+    .kbd {
+      font-family: var(--f-mono);
+      font-size: .75rem;
+      border: 1px solid var(--line);
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      padding: 0 5px;
+      color: var(--muted)
+    }
+
+    /* chips */
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: .75rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      white-space: nowrap
+    }
+
+    .chip.subj {
+      color: var(--ink);
+      background: var(--sunk);
+      border-color: transparent
+    }
+
+    .chip::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      display: none
+    }
+
+    .chip.st::before {
+      display: inline-block
+    }
+
+    .st-overdue {
+      color: var(--bad);
+      border-color: currentColor
+    }
+
+    .st-due {
+      color: var(--due);
+      border-color: currentColor
+    }
+
+    .st-learning {
+      color: var(--warn)
+    }
+
+    .st-retained {
+      color: var(--good)
+    }
+
+    .tag {
+      font-size: .75rem;
+      color: var(--muted)
+    }
+
+    /* dashboard */
+    .today-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      flex-wrap: wrap
+    }
+
+    .start-card {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      padding: 22px;
+      border-color: var(--accent);
+      background: linear-gradient(0deg, var(--accent-soft), var(--accent-soft)), var(--surface)
+    }
+
+    .start-card .big {
+      font-family: var(--f-display);
+      font-size: 2.6rem;
+      font-weight: 700;
+      line-height: 1
+    }
+
+    .figs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0;
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      background: var(--surface);
+      overflow: hidden
+    }
+
+    .fig {
+      padding: 12px 14px;
+      border-left: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0
+    }
+
+    .fig:first-child {
+      border-left: 0
+    }
+
+    .fig b {
+      font-family: var(--f-mono);
+      font-size: 1.35rem;
+      font-variant-numeric: tabular-nums
+    }
+
+    .fig.alert b {
+      color: var(--bad)
+    }
+
+    @media (max-width:640px) {
+      .figs {
+        grid-template-columns: repeat(3, 1fr)
+      }
+
+      .fig:nth-child(4) {
+        border-left: 0
+      }
+
+      .fig:nth-child(n+4) {
+        border-top: 1px solid var(--line)
+      }
+    }
+
+    .meter {
+      height: 10px;
+      border-radius: 6px;
+      background: var(--sunk);
+      overflow: hidden;
+      display: flex
+    }
+
+    .meter i {
+      display: block;
+      height: 100%
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column
+    }
+
+    .item {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 11px 4px;
+      border-top: 1px solid var(--line);
+      cursor: pointer;
+      text-decoration: none;
+      color: inherit;
+      border-radius: 6px
+    }
+
+    .item:first-child {
+      border-top: 0
+    }
+
+    .item:hover {
+      background: var(--sunk)
+    }
+
+    .item .t {
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap
+    }
+
+    .item .meta {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: .8rem;
+      color: var(--muted)
+    }
+
+    .item .r {
+      text-align: right;
+      font-size: .8rem;
+      color: var(--muted);
+      white-space: nowrap
+    }
+
+    .empty {
+      text-align: center;
+      padding: 36px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: center
+    }
+
+    .empty p {
+      max-width: 46ch
+    }
+
+    .notice {
+      border-left: 3px solid var(--warn);
+      background: var(--surface);
+      padding: 12px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--warn)
+    }
+
+    .notice.bad {
+      border-left-color: var(--bad)
+    }
+
+    .notice.info {
+      border-left-color: var(--accent)
+    }
+
+    /* ladder */
+    .ladder {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      overflow-x: auto;
+      padding: 6px 0
+    }
+
+    .rung {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      min-width: 46px;
+      position: relative;
+      font-family: var(--f-mono);
+      font-size: .75rem;
+      color: var(--muted)
+    }
+
+    .rung i {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid var(--line);
+      background: var(--surface);
+      z-index: 1
+    }
+
+    .rung.past i {
+      background: var(--accent);
+      border-color: var(--accent)
+    }
+
+    .rung.now i {
+      background: var(--surface);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-soft)
+    }
+
+    .rung.now {
+      color: var(--ink);
+      font-weight: 600
+    }
+
+    .rung::before {
+      content: "";
+      position: absolute;
+      top: 5px;
+      left: -50%;
+      width: 100%;
+      height: 2px;
+      background: var(--line)
+    }
+
+    .rung:first-child::before {
+      display: none
+    }
+
+    .rung.past::before,
+    .rung.now::before {
+      background: var(--accent)
+    }
+
+    /* revision */
+    .rev-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap
+    }
+
+    .progress {
+      height: 4px;
+      background: var(--sunk);
+      border-radius: 3px;
+      overflow: hidden
+    }
+
+    .progress i {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+      transition: width .3s
+    }
+
+    .prompt-title {
+      font-size: 1.9rem
+    }
+
+    .modes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px
+    }
+
+    @media (max-width:640px) {
+      .modes {
+        grid-template-columns: 1fr
+      }
+    }
+
+    .mode {
+      text-align: left;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      background: var(--surface);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color .15s, transform .15s
+    }
+
+    .mode:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px)
+    }
+
+    .mode:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+      transform: none
+    }
+
+    .mode b {
+      font-family: var(--f-display);
+      font-size: 1.1rem
+    }
+
+    .timer {
+      font-family: var(--f-mono);
+      font-size: 1rem;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--sunk)
+    }
+
+    .timer.over {
+      background: var(--bad);
+      color: #fff
+    }
+
+    .compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px
+    }
+
+    @media (max-width:700px) {
+      .compare {
+        grid-template-columns: 1fr
+      }
+    }
+
+    .compare .pane {
+      min-width: 0
+    }
+
+    .pane pre,
+    .prewrap {
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      font-family: var(--f-body);
+      margin: 0;
+      font-size: .98rem
+    }
+
+    .pane.yours {
+      background: var(--sunk)
+    }
+
+    .terms {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px
+    }
+
+    .term {
+      font-size: .8rem;
+      padding: 1px 8px;
+      border-radius: 5px;
+      background: var(--sunk)
+    }
+
+    .term.hit {
+      color: var(--good)
+    }
+
+    .term.miss {
+      color: var(--bad)
+    }
+
+    .scorebtns {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px
+    }
+
+    @media (max-width:520px) {
+      .scorebtns {
+        grid-template-columns: repeat(2, 1fr)
+      }
+    }
+
+    .scorebtn {
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      flex-direction: column
+    }
+
+    .scorebtn small {
+      color: var(--muted);
+      font-family: var(--f-mono)
+    }
+
+    .scorebtn.on {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft)
+    }
+
+    .next-preview {
+      font-size: .92rem;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--accent-soft)
+    }
+
+    .qa-item {
+      border-top: 1px solid var(--line);
+      padding: 10px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px
+    }
+
+    .qa-item:first-child {
+      border-top: 0
+    }
+
+    .mark-g {
+      color: var(--good)
+    }
+
+    .mark-p {
+      color: var(--warn)
+    }
+
+    .mark-m {
+      color: var(--bad)
+    }
+
+    details>summary {
+      cursor: pointer;
+      font-weight: 700;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 8px
+    }
+
+    details>summary::-webkit-details-marker {
+      display: none
+    }
+
+    details>summary::before {
+      content: "▸";
+      color: var(--muted);
+      transition: transform .15s;
+      display: inline-block
+    }
+
+    details[open]>summary::before {
+      transform: rotate(90deg)
+    }
+
+    .hist {
+      border-top: 1px solid var(--line);
+      padding: 12px 0
+    }
+
+    .hist:first-child {
+      border-top: 0
+    }
+
+    .seg {
+      display: inline-flex;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden
+    }
+
+    .seg button {
+      border: 0;
+      background: var(--surface);
+      padding: 7px 14px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: .88rem;
+      border-left: 1px solid var(--line)
+    }
+
+    .seg button:first-child {
+      border-left: 0
+    }
+
+    .seg button.on {
+      background: var(--accent);
+      color: var(--accent-ink)
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: .9rem
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 8px 6px;
+      border-top: 1px solid var(--line);
+      vertical-align: top
+    }
+
+    th {
+      font-size: .72rem;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--muted);
+      border-top: 0
+    }
+
+    td.n {
+      font-family: var(--f-mono);
+      font-variant-numeric: tabular-nums;
+      text-align: right
+    }
+
+    .tablewrap {
+      overflow-x: auto
+    }
+
+    .chart text {
+      fill: var(--muted);
+      font-family: var(--f-mono);
+      font-size: 11px
+    }
+
+    .chart .grid {
+      stroke: var(--line);
+      stroke-width: 1
+    }
+
+    .chart .ln {
+      stroke: var(--accent);
+      stroke-width: 2.2;
+      fill: none
+    }
+
+    .chart .area {
+      fill: var(--accent-soft)
+    }
+
+    .chart .dot {
+      fill: var(--accent)
+    }
+
+    .hbar {
+      display: grid;
+      grid-template-columns: 80px 1fr 44px;
+      gap: 10px;
+      align-items: center;
+      font-size: .85rem
+    }
+
+    .hbar .track {
+      height: 10px;
+      background: var(--sunk);
+      border-radius: 5px;
+      overflow: hidden
+    }
+
+    .hbar .track i {
+      display: block;
+      height: 100%;
+      background: var(--accent)
+    }
+
+    #toasts {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+      width: min(92vw, 460px);
+      pointer-events: none
+    }
+
+    @media (max-width:700px) {
+      #toasts {
+        bottom: calc(80px + env(safe-area-inset-bottom, 0px))
+      }
+    }
+
+    .toast {
+      background: var(--ink);
+      color: var(--bg);
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: .92rem;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
+      animation: tin .2s ease-out
+    }
+
+    .toast.bad {
+      background: var(--bad);
+      color: #fff
+    }
+
+    @keyframes tin {
+      from {
+        opacity: 0;
+        transform: translateY(6px)
+      }
+
+      to {
+        opacity: 1;
+        transform: none
+      }
+    }
+
+    .view {
+      animation: vin .18s ease-out
+    }
+
+    @keyframes vin {
+      from {
+        opacity: .4;
+        transform: translateY(4px)
+      }
+
+      to {
+        opacity: 1;
+        transform: none
+      }
+    }
+
+    @media (prefers-reduced-motion:reduce) {
+      * {
+        animation: none !important;
+        transition: none !important
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="bar">
+    <div class="bar-in">
+      <a class="brand" href="#today"><i></i>Recall Desk</a>
+      <nav class="main" id="nav">
+        <a href="#today" data-v="today">Today<span class="badge" id="navBadge" hidden></span></a>
+        <a href="#add" data-v="add">Add</a>
+        <a href="#library" data-v="library">Library</a>
+        <a href="#stats" data-v="stats">Stats</a>
+        <a href="#settings" data-v="settings">Settings</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main"></main>
+  <div id="toasts" aria-live="polite"></div>
+  <noscript>
+    <p style="padding:20px">Recall Desk needs JavaScript enabled.</p>
+  </noscript>
+
+  <script>
+    'use strict';
+    /* ============ constants & helpers ============ */
+    const KEY = 'recalldesk.v1';
+    const LADDER = [1, 3, 7, 14, 30, 60];
+    const DEFAULT_SUBJECTS = ['Math', 'Reasoning', 'English', 'Polity', 'History', 'Geography', 'Economics', 'Science', 'Current Affairs', 'Computer'];
+    const STOP = new Set(('the and that this with from have were which their there about into than then them they what when where while also been being because between both each more most other some such only over very will would could should does done just like your yours ours mine these those after before under again once here same able upon onto through during without within among across many much make made used uses using every first second third known called hai aur').split(' '));
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const pad = n => String(n).padStart(2, '0');
+    const dstr = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    const today = () => dstr(new Date());
+    const parseD = s => {const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d);};
+    const addDays = (s, n) => {const d = parseD(s); d.setDate(d.getDate() + n); return dstr(d);};
+    const diffDays = (a, b) => Math.round((parseD(a) - parseD(b)) / 86400000); // a − b in days
+    const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    function fmtD(s) {
+      if (!s) return '—';
+      const d = diffDays(s, today());
+      const base = parseD(s).toLocaleDateString(undefined, {day: 'numeric', month: 'short'});
+      if (d === 0) return 'Today';
+      if (d === 1) return 'Tomorrow';
+      if (d === -1) return 'Yesterday';
+      if (d < 0) return `${base} (${-d}d late)`;
+      if (d < 7) return `${base} · in ${d}d`;
+      return base;
+    }
+    const fmtDT = iso => {const d = new Date(iso); return d.toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'}) + ', ' + d.toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});};
+    const fmtDur = s => s == null ? '—' : `${Math.floor(s / 60)}:${pad(s % 60)}`;
+
+    /* ============ storage ============ */
+    function freshDB() {
+      return {
+        version: 1, notes: [], createdAt: new Date().toISOString(),
+        settings: {theme: 'system', remindTime: '19:00', notify: false, dailyLimit: 30, lastNotified: '', lastBackup: '', lastSubject: ''}
+      };
+    }
+    let db, storageOK = true, loadWarning = '';
+    function lsGet(k) {try {return localStorage.getItem(k);} catch (e) {storageOK = false; return null;} }
+    function lsSet(k, v) {try {localStorage.setItem(k, v); return true;} catch (e) {return false;} }
+    function lsDel(k) {try {localStorage.removeItem(k);} catch (e) { } }
+    function normalize(d) {
+      const f = freshDB();
+      d.settings = Object.assign(f.settings, d.settings || {});
+      d.notes = Array.isArray(d.notes) ? d.notes : [];
+      d.notes.forEach(n => {
+        n.history = Array.isArray(n.history) ? n.history : [];
+        n.tags = Array.isArray(n.tags) ? n.tags : [];
+        n.questions = n.questions || '';
+        if (!n.interval) n.interval = 1;
+        n.lapses = n.lapses || 0;
+        if (!n.due) n.due = today();
+      });
+      return d;
+    }
+    function load() {
+      try {localStorage.setItem(KEY + '.probe', '1'); localStorage.removeItem(KEY + '.probe');} catch (e) {storageOK = false;}
+      const raw = lsGet(KEY);
+      if (raw) {
+        try {db = JSON.parse(raw);}
+        catch (e) {
+          lsSet(KEY + '.corrupt.' + Date.now(), raw);
+          try {const p = lsGet(KEY + '.prev'); db = p ? JSON.parse(p) : null;} catch (_) {db = null;}
+          loadWarning = db ? 'Your latest save could not be read, so the previous save was restored. The damaged copy was kept in storage.'
+            : 'Saved data could not be read. It was kept aside untouched. Restore a backup from Settings.';
+        }
+      }
+      db = normalize(db || freshDB());
+    }
+    function save() {
+      if (!storageOK) {toast('This browser is blocking storage. Export a backup from Settings to keep your work.', 'bad'); return false;}
+      const s = JSON.stringify(db);
+      const prev = lsGet(KEY);
+      if (prev && prev !== s && !lsSet(KEY + '.prev', prev)) lsDel(KEY + '.prev'); // free space if quota tight
+      if (!lsSet(KEY, s) || lsGet(KEY) !== s) {
+        toast('Could not save. Storage may be full. Export a backup from Settings now.', 'bad');
+        return false;
+      }
+      return true;
+    }
+
+    /* ============ note helpers ============ */
+    const live = () => db.notes.filter(n => !n.deletedAt);
+    const getNote = id => db.notes.find(n => n.id === id);
+    const lastScore = n => n.history.length ? n.history[n.history.length - 1].score : null;
+    function status(n) {
+      const t = today();
+      if (n.due < t) return 'overdue';
+      if (n.due === t) return 'due';
+      if (n.interval >= 30 && (lastScore(n) ?? 0) >= 75) return 'retained';
+      return 'learning';
+    }
+    const STATUS_LABEL = {overdue: 'Overdue', due: 'Due', learning: 'Learning', retained: 'Retained'};
+    const isWeak = n => n.lapses >= 2 || (lastScore(n) != null && lastScore(n) < 50);
+    function queue() {
+      const t = today(), ns = live();
+      const over = ns.filter(n => n.due < t).sort((a, b) => a.due.localeCompare(b.due) || (lastScore(a) ?? 0) - (lastScore(b) ?? 0));
+      const due = ns.filter(n => n.due === t).sort((a, b) => (b.lapses - a.lapses) || ((lastScore(a) ?? 101) - (lastScore(b) ?? 101)));
+      return {over, due, all: [...over, ...due]};
+    }
+    const weakExtras = () => {const t = today(); return live().filter(n => n.due > t && isWeak(n)).sort((a, b) => b.lapses - a.lapses).slice(0, 5);};
+    function attemptsOn(day) {let c = 0; live().forEach(n => n.history.forEach(h => {if (dstr(new Date(h.at)) === day) c++;})); return c;}
+    function subjects() {
+      const s = new Set(DEFAULT_SUBJECTS); live().forEach(n => s.add(n.subject));
+      return [...s].filter(Boolean).sort((a, b) => a.localeCompare(b));
+    }
+
+    /* ============ scheduler (transparent rules) ============ */
+    const nextStep = I => {for (const d of LADDER) if (d > I) return d; return Math.round(I * 2);};
+    function computeNext({I, overdue, score, prevScores, lapses}) {
+      I = Math.max(1, I || 1);
+      let eff = I; const notes = [];
+      if (score >= 75 && overdue > 0) {eff = I + Math.floor(overdue / 2); if (eff > I) notes.push(`+${eff - I}d credit for recalling after a longer gap`);}
+      const base = nextStep(eff);
+      let next, label;
+      if (score >= 90) {next = base * 1.5; label = `Strong (90–100): next step (${base}d) × 1.5`;}
+      else if (score >= 75) {next = base; label = `Good (75–89): next step on the ladder (${base}d)`;}
+      else if (score >= 50) {next = Math.min(base, Math.max(1, I * 0.5)); label = `Partial (50–74): previous interval halved`;}
+      else {next = 1; label = 'Weak (below 50): relearn tomorrow';}
+      const last2 = prevScores.slice(-2);
+      if (score >= 75 && last2.length === 2 && last2.every(s => s >= 85)) {next *= 1.2; notes.push('+20% for three strong recalls in a row');}
+      if (score >= 75 && lapses >= 3) {next *= 0.8; notes.push('−20% because this note has been forgotten often');}
+      next = Math.max(1, Math.min(365, Math.round(next)));
+      return {next, rule: label + (notes.length ? ' · ' + notes.join(' · ') : '')};
+    }
+    function applyAttempt(note, att) {
+      const r = computeNext({I: note.interval, overdue: att.overdue, score: att.score, prevScores: note.history.map(h => h.score), lapses: note.lapses});
+      att.prevInterval = note.interval; att.prevLapses = note.lapses; att.prevDue = note.due;
+      att.nextInterval = r.next; att.nextDue = addDays(dstr(new Date(att.at)), r.next); att.rule = r.rule;
+      note.history.push(att);
+      note.interval = r.next; note.due = att.nextDue;
+      if (att.score < 50) note.lapses++;
+    }
+    function reapplyLatest(note) {
+      const att = note.history[note.history.length - 1];
+      const r = computeNext({I: att.prevInterval, overdue: att.overdue, score: att.score, prevScores: note.history.slice(0, -1).map(h => h.score), lapses: att.prevLapses});
+      att.nextInterval = r.next; att.nextDue = addDays(dstr(new Date(att.at)), r.next); att.rule = r.rule;
+      note.interval = r.next; note.due = att.nextDue; note.lapses = att.prevLapses + (att.score < 50 ? 1 : 0);
+    }
+
+    /* ============ approximate comparison (keyword overlap, NOT semantic) ============ */
+    function keyTerms(text) {
+      const out = new Map();
+      (String(text).toLowerCase().match(/[\p{L}\p{N}]+(?:[-'][\p{L}\p{N}]+)*/gu) || []).forEach(w => {
+        const num = /\d/.test(w);
+        if (!num && (w.length < 4 || STOP.has(w))) return;
+        const k = num ? w : w.slice(0, 6);
+        if (!out.has(k)) out.set(k, w);
+      });
+      return out;
+    }
+    function overlap(orig, recall) {
+      const o = keyTerms(orig), r = keyTerms(recall), found = [], missing = [];
+      o.forEach((w, k) => (r.has(k) ? found : missing).push(w));
+      return {found, missing, pct: o.size ? Math.round(found.length / o.size * 100) : null, total: o.size};
+    }
+
+    /* ============ questions: manual + basic fallback ============ */
+    function parseQs(text) {
+      const qs = []; let cur = null, mode = null;
+      (text || '').split(/\r?\n/).forEach(line => {
+        const l = line.trim(); if (!l) return; let m;
+        if ((m = l.match(/^q\s*[:.)]\s*(.*)$/i))) {cur = {q: m[1], a: ''}; qs.push(cur); mode = 'q';}
+        else if (cur && (m = l.match(/^a\s*[:.)]\s*(.*)$/i))) {cur.a = m[1]; mode = 'a';}
+        else if (l.includes('::')) {const [q, ...a] = l.split('::'); qs.push({q: q.trim(), a: a.join('::').trim()}); cur = null;}
+        else if (cur) {cur[mode] += (cur[mode] ? '\n' : '') + l;}
+      });
+      return qs.filter(x => x.q);
+    }
+    function autoQs(content) {
+      const pieces = [];
+      content.split(/\r?\n/).forEach(l => {
+        l = l.replace(/^\s*([-*•]|\d+[.)])\s*/, '').trim(); if (!l) return;
+        if (l.length > 160) l.split(/(?<=[.;])\s+/).forEach(s => pieces.push(s.trim())); else pieces.push(l);
+      });
+      const qs = [];
+      for (const p of pieces) {
+        if (p.length < 12) continue;
+        const m = p.match(/^(.{2,80}?)\s*(?::|—|–|\s-\s|=|→|->)\s*(.{2,})$/);
+        if (m) {qs.push({q: `${m[1].trim()} → ?`, a: m[2].trim()});}
+        else {
+          const words = p.match(/[\p{L}\p{N}][\p{L}\p{N}'-]*/gu) || [];
+          const target = words.find(w => /\d/.test(w)) || words.filter(w => w.length >= 5 && !STOP.has(w.toLowerCase())).sort((a, b) => b.length - a.length)[0];
+          if (!target) continue;
+          qs.push({q: 'Fill the blank: ' + p.replace(target, '_____'), a: target, ref: p});
+        }
+        if (qs.length >= 12) break;
+      }
+      return qs;
+    }
+    function questionsFor(n) {
+      const manual = parseQs(n.questions);
+      if (manual.length) return {kind: 'manual', qs: manual};
+      const auto = autoQs(n.content);
+      return {kind: auto.length ? 'auto' : 'none', qs: auto};
+    }
+
+    /* ============ export ============ */
+    function recallText(att) {
+      if (att.mode === 'questions') return att.qa.map((x, i) => `Q${i + 1}: ${x.q}\nMy answer: ${x.ans || '(blank)'}\nReference: ${x.a}${x.mark ? `\nSelf-mark: ${({g: 'Got it', p: 'Partly', m: 'Missed'})[x.mark]}` : ''}`).join('\n\n');
+      return att.recall || '(nothing written)';
+    }
+    function promptText(n, rec, attemptNo, prev) {
+      return `You are my study recall evaluator. Evaluate my memory based strictly on the original notes provided below.
+
+SUBJECT: ${n.subject}
+TOPIC: ${n.title}
+REVISION ATTEMPT: ${attemptNo}
+PREVIOUS SCORE: ${prev ?? 'None (first revision)'}
+
+ORIGINAL NOTES:
+${n.content}
+
+MY RECALL:
+${rec}
+
+Evaluate my recall fairly. Focus on meaning, conceptual understanding, factual accuracy, and completeness. Do not penalize different wording. Do not award marks for unrelated information. Do not invent facts or treat information outside the original notes as required.
+
+Provide the following:
+
+1. Overall score out of 100.
+2. Key points I correctly remembered.
+3. Important points I forgot.
+4. Incorrect information or misconceptions in my answer.
+5. A breakdown of my recall quality.
+6. A concise corrected version of the topic containing the essential points I should remember.
+7. A recommended revision interval based on my performance.
+
+Keep the evaluation accurate, constructive, and concise. If my original notes are unclear or insufficient to judge something, mention that instead of guessing.`;
+    }
+    function promptMd(n, rec, attemptNo, prev) {
+      return `# Recall evaluation: ${n.title}
+
+| | |
+|---|---|
+| **Subject** | ${n.subject} |
+| **Topic** | ${n.title} |
+| **Revision attempt** | ${attemptNo} |
+| **Previous score** | ${prev ?? 'None (first revision)'} |
+
+## Instructions
+
+You are my study recall evaluator. Evaluate my memory based strictly on the original notes provided below.
+
+Evaluate my recall fairly. Focus on meaning, conceptual understanding, factual accuracy, and completeness. Do not penalize different wording. Do not award marks for unrelated information. Do not invent facts or treat information outside the original notes as required.
+
+Provide the following:
+
+1. Overall score out of 100.
+2. Key points I correctly remembered.
+3. Important points I forgot.
+4. Incorrect information or misconceptions in my answer.
+5. A breakdown of my recall quality.
+6. A concise corrected version of the topic containing the essential points I should remember.
+7. A recommended revision interval based on my performance.
+
+Keep the evaluation accurate, constructive, and concise. If my original notes are unclear or insufficient to judge something, mention that instead of guessing.
+
+## Original notes
+
+${n.content}
+
+## My recall
+
+${rec}
+`;
+    }
+    const rawText = (n, rec) => `SUBJECT: ${n.subject}\nTOPIC: ${n.title}\n\nORIGINAL NOTES:\n${n.content}\n\nMY RECALL:\n${rec}`;
+    const slug = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 50) || 'note';
+    function download(name, text, type) {
+      try {
+        const blob = new Blob([text], {type: type + ';charset=utf-8'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click();
+        setTimeout(() => {URL.revokeObjectURL(a.href); a.remove();}, 1000);
+        return true;
+      } catch (e) {toast('Download failed in this browser. Use Copy instead.', 'bad'); return false;}
+    }
+    async function copy(text, okMsg = 'Copied') {
+      try {await navigator.clipboard.writeText(text); toast(okMsg); return;} catch (e) { }
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.append(ta); ta.select();
+      let ok = false; try {ok = document.execCommand('copy');} catch (e) { }
+      ta.remove();
+      toast(ok ? okMsg : 'Copy was blocked. Open "Show prompt text" and copy it by hand.', ok ? '' : 'bad');
+    }
+
+    /* ============ UI utilities ============ */
+    function toast(msg, kind = '') {
+      const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = msg;
+      $('#toasts').append(el); setTimeout(() => el.remove(), kind === 'bad' ? 6000 : 2600);
+    }
+    function applyTheme() {
+      const t = db.settings.theme, r = document.documentElement;
+      if (t === 'system') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', t);
+    }
+    const chip = n => `<span class="chip st st-${status(n)}">${STATUS_LABEL[status(n)]}</span>`;
+    function itemRow(n, act = 'open-note') {
+      const ls = lastScore(n);
+      return `<div class="item" data-act="${act}" data-id="${n.id}" role="button" tabindex="0">
+    <div class="grow">
+      <div class="t">${esc(n.title)}</div>
+      <div class="meta"><span class="chip subj">${esc(n.subject)}</span>${chip(n)}<span>${plural(n.history.length, 'revision')}</span>${n.lapses ? `<span>forgotten ${n.lapses}×</span>` : ''}</div>
+    </div>
+    <div class="r"><div class="num">${ls == null ? '—' : ls}</div><div>${fmtD(n.due)}</div></div>
+  </div>`;
+    }
+
+    /* ============ views ============ */
+    let S = null;          // active revision session
+    let libState = {q: '', subj: '', st: ''};
+    let editingEval = null;
+    let pendingImport = null;
+
+    function render() {
+      const h = (location.hash || '#today').slice(1);
+      const [v, ...rest] = h.split('-'); const arg = rest.join('-');
+      $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v || (v === 'note' && a.dataset.v === 'library') || (v === 'revise' && a.dataset.v === 'today')));
+      const m = $('#main');
+      let html;
+      if (v === 'add') html = viewEdit(null);
+      else if (v === 'edit') html = viewEdit(arg);
+      else if (v === 'library') html = viewLibrary();
+      else if (v === 'note') html = viewNote(arg);
+      else if (v === 'stats') html = viewStats();
+      else if (v === 'settings') html = viewSettings();
+      else if (v === 'revise') html = S ? viewSession() : viewToday();
+      else html = viewToday();
+      m.innerHTML = `<div class="view stack" style="gap:18px">${html}</div>`;
+      if (v === 'library') fillLibrary();
+      afterRender(v);
+      updateBadge();
+    }
+    function afterRender(v) {
+      const af = $('[data-autofocus]'); if (af) {af.focus(); if (af.setSelectionRange && af.value) af.setSelectionRange(af.value.length, af.value.length);}
+      if (v === 'revise' && S && S.phase === 'written') startTicker();
+    }
+    function go(hash) {if (location.hash === hash) render(); else location.hash = hash;}
+    function updateBadge() {
+      const q = queue(); const b = $('#navBadge');
+      b.hidden = !q.all.length; b.textContent = q.all.length;
+      document.title = (q.all.length ? `(${q.all.length}) ` : '') + 'Recall Desk';
+    }
+
+    /* ---- Today ---- */
+    function viewToday() {
+      const ns = live(), t = today(), q = queue(), lim = db.settings.dailyLimit;
+      const dateLine = new Date().toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long'});
+      let out = '';
+      if (loadWarning) out += `<div class="notice bad">${esc(loadWarning)}</div>`;
+      if (!storageOK) out += `<div class="notice bad">This browser is blocking local storage, so nothing will be kept after you close the tab. Open the app in a normal (non-private) window.</div>`;
+      out += `<div class="today-head"><div><div class="label">${esc(dateLine)}</div><h1>Today</h1></div>
+    <a class="btn" href="#add">+ Add note <span class="kbd">N</span></a></div>`;
+      if (!ns.length) {
+        return out + `<div class="card empty">
+      <h2>Your desk is empty</h2>
+      <p class="muted">After a study session, write what you learned in your own words. The first recall is scheduled for tomorrow, then about 3, 7, 14, 30 and 60 days apart, adjusted by how well you remember.</p>
+      <div class="row" style="justify-content:center"><a class="btn primary lg" href="#add">Write your first note</a>
+      <button class="btn" data-act="load-examples">Load 3 example notes</button></div>
+      <p class="small muted">Example notes are tagged "example" and are due today, so you can try a full revision right away. Delete them any time.</p>
+    </div>`;
+      }
+      const pending = q.all.length;
+      const est = Math.max(1, Math.round(Math.min(pending, lim) * 4));
+      const nextUp = ns.filter(n => n.due > t).sort((a, b) => a.due.localeCompare(b.due))[0];
+      out += `<div class="card start-card">
+    <div class="stack" style="gap:6px">
+      <div class="label">Revision queue</div>
+      <div class="row" style="align-items:baseline;gap:12px"><span class="big num">${pending}</span><span>${pending === 1 ? 'note to recall' : 'notes to recall'}</span></div>
+      <div class="small muted">${pending ? `${q.over.length ? `${q.over.length} overdue first, then ` : ''}${q.due.length} due today${pending > lim ? ` · today's session takes the first ${lim}` : ''} · about ${est} min` : (nextUp ? `All caught up. Next revision: ${fmtD(nextUp.due)}.` : 'All caught up.')}</div>
+    </div>
+    <button class="btn primary lg" data-act="start" ${pending ? '' : 'disabled'}>Start revision</button>
+  </div>`;
+      const up = ns.filter(n => n.due > t && n.due <= addDays(t, 7)).length;
+      out += `<div class="figs">
+    <div class="fig ${q.over.length ? 'alert' : ''}"><span class="label">Overdue</span><b>${q.over.length}</b></div>
+    <div class="fig"><span class="label">Due today</span><b>${q.due.length}</b></div>
+    <div class="fig"><span class="label">Done today</span><b>${attemptsOn(t)}</b></div>
+    <div class="fig"><span class="label">Next 7 days</span><b>${up}</b></div>
+    <div class="fig"><span class="label">Notes</span><b>${ns.length}</b></div>
+  </div>`;
+      const cnt = {learning: 0, retained: 0, due: 0};
+      ns.forEach(n => {const s = status(n); if (s === 'retained') cnt.retained++; else if (s === 'learning') cnt.learning++; else cnt.due++;});
+      const pct = x => (x / ns.length * 100).toFixed(1) + '%';
+      out += `<div class="card stack" style="gap:10px">
+    <div class="row spread"><h3>Retention progress</h3><span class="small muted num">${cnt.retained} / ${ns.length} retained</span></div>
+    <div class="meter" role="img" aria-label="${cnt.retained} retained, ${cnt.learning} learning, ${cnt.due} due or overdue">
+      <i style="width:${pct(cnt.retained)};background:var(--good)"></i><i style="width:${pct(cnt.learning)};background:var(--warn)"></i><i style="width:${pct(cnt.due)};background:var(--due)"></i></div>
+    <div class="row small muted" style="gap:16px"><span><b style="color:var(--good)">●</b> Retained ${cnt.retained}</span><span><b style="color:var(--warn)">●</b> Learning ${cnt.learning}</span><span><b style="color:var(--due)">●</b> Due/overdue ${cnt.due}</span></div>
+    <p class="small muted">Retained = interval of 30+ days and last score 75 or higher.</p>
+  </div>`;
+      if (q.over.length > lim) {
+        out += `<div class="notice"><div class="row spread"><span class="grow">${q.over.length} notes are overdue, more than your daily limit of ${lim}. Spreading keeps the most overdue ${lim} for today and moves the rest across the next few days, ${lim} per day.</span>
+      <button class="btn sm" data-act="spread-backlog" data-confirm="Confirm spread">Spread backlog</button></div></div>`;
+      }
+      if (pending) {
+        out += `<div class="card"><div class="row spread" style="margin-bottom:6px"><h3>Up next</h3><span class="small muted">Overdue → due today → most often forgotten</span></div>
+      <div class="list">${q.all.slice(0, 8).map(n => itemRow(n)).join('')}</div>
+      ${pending > 8 ? `<p class="small muted" style="margin-top:8px">+ ${pending - 8} more in the queue</p>` : ''}</div>`;
+      }
+      const weak = weakExtras();
+      if (weak.length) {
+        out += `<div class="card"><div class="row spread" style="margin-bottom:6px"><h3>Often forgotten</h3><span class="small muted">Not due yet · optional extra practice</span></div>
+      <div class="list">${weak.map(n => itemRow(n)).join('')}</div></div>`;
+      }
+      const lb = db.settings.lastBackup;
+      if (ns.length >= 3 && (!lb || diffDays(t, lb) >= 7)) {
+        out += `<div class="notice info row spread"><span class="grow">${lb ? `Last backup was ${diffDays(t, lb)} days ago.` : 'You have not exported a backup yet.'} Your notes live only in this browser.</span><button class="btn sm" data-act="export-backup">Export backup</button></div>`;
+      }
+      return out;
+    }
+
+    /* ---- Add / Edit ---- */
+    function viewEdit(id) {
+      const n = id ? getNote(id) : null;
+      if (id && !n) return `<div class="card empty"><h2>Note not found</h2><a class="btn" href="#library">Back to library</a></div>`;
+      let d = n ? {subject: n.subject, title: n.title, content: n.content, tags: n.tags.join(', '), questions: n.questions} : null;
+      if (!n) {try {d = JSON.parse(lsGet('recalldesk.notedraft') || 'null');} catch (e) {d = null;} }
+      d = d || {subject: db.settings.lastSubject || '', title: '', content: '', tags: '', questions: ''};
+      return `<div class="row spread"><h1>${n ? 'Edit note' : 'New note'}</h1>${n ? `<span class="small muted">Created ${fmtDT(n.createdAt)}</span>` : '<span class="small muted">First recall: tomorrow</span>'}</div>
+  <form class="card stack" id="noteForm" data-id="${n ? n.id : ''}" autocomplete="off">
+    <div class="grid2">
+      <label class="field"><span>Subject</span><input type="text" id="f-subject" list="subjList" required value="${esc(d.subject)}" placeholder="e.g. Polity" ${n || d.subject ? '' : 'data-autofocus'}></label>
+      <label class="field"><span>Tags <small>(optional, comma separated)</small></span><input type="text" id="f-tags" value="${esc(d.tags)}" placeholder="e.g. articles, PYQ"></label>
+    </div>
+    <datalist id="subjList">${subjects().map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+    <label class="field"><span>Topic / title</span><input type="text" id="f-title" required value="${esc(d.title)}" placeholder="e.g. Fundamental Rights: Articles 12–35" ${!n && d.subject && !d.title ? 'data-autofocus' : ''}></label>
+    <label class="field"><span>What you learned, in your own words</span><textarea id="f-content" rows="12" required placeholder="One idea per line works well. Lines like  Article 21 : Right to life and personal liberty  also become questions automatically.">${esc(d.content)}</textarea></label>
+    <details ${d.questions ? 'open' : ''}><summary>Questions for question-based recall <span class="small muted">(optional)</span></summary>
+      <div class="stack" style="margin-top:10px">
+        <textarea id="f-questions" rows="6" placeholder="Q: Which article abolishes untouchability?&#10;A: Article 17&#10;&#10;Or one per line:  Writ against unlawful detention :: Habeas corpus">${esc(d.questions)}</textarea>
+        <p class="small muted">Without your own questions, the app makes basic fill-in-the-blank prompts from your note lines. Those are simple text rules, not AI.</p>
+      </div></details>
+    <div class="row">
+      <button class="btn primary" type="submit">Save note</button>
+      ${n ? '' : '<button class="btn" type="button" data-act="save-add">Save & add another</button>'}
+      <a class="btn ghost" href="${n ? '#note-' + n.id : '#today'}">Cancel</a>
+      <span class="small muted" style="margin-left:auto"><span class="kbd">Ctrl</span> + <span class="kbd">Enter</span> saves</span>
+    </div>
+  </form>`;
+    }
+    function readForm() {
+      const v = id => $('#' + id).value.trim();
+      return {subject: v('f-subject'), title: v('f-title'), content: $('#f-content').value.replace(/\s+$/, ''), tags: v('f-tags').split(',').map(s => s.trim()).filter(Boolean), questions: $('#f-questions').value.trim()};
+    }
+    function saveNote(again) {
+      const f = $('#noteForm'); if (!f) return;
+      const d = readForm();
+      if (!d.subject || !d.title || !d.content.trim()) {toast('Subject, topic and notes are all needed.', 'bad'); return;}
+      const id = f.dataset.id; const now = new Date().toISOString();
+      let n;
+      if (id) {n = getNote(id); Object.assign(n, d, {updatedAt: now});}
+      else {
+        n = Object.assign({id: uid(), createdAt: now, updatedAt: now, interval: 1, due: addDays(today(), 1), lapses: 0, history: [], deletedAt: null}, d);
+        db.notes.push(n);
+      }
+      db.settings.lastSubject = d.subject;
+      clearTimeout(draftTimer);
+      if (save()) {
+        lsDel('recalldesk.notedraft');
+        toast(id ? 'Note updated' : `Saved. First recall ${fmtD(n.due).toLowerCase()}.`);
+        if (again) render(); else go(id ? '#note-' + n.id : '#today');
+      }
+    }
+
+    /* ---- Library ---- */
+    function viewLibrary() {
+      const subs = [...new Set(live().map(n => n.subject))].sort();
+      return `<div class="row spread"><h1>Library</h1><a class="btn" href="#add">+ Add note</a></div>
+  <div class="card stack">
+    <div class="row">
+      <input type="search" id="lib-q" class="grow" placeholder="Search topic, notes or tags" value="${esc(libState.q)}" style="flex:2 1 220px">
+      <select id="lib-subj" style="flex:1 1 140px"><option value="">All subjects</option>${subs.map(s => `<option ${libState.subj === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+      <select id="lib-st" style="flex:1 1 140px"><option value="">Any status</option>${Object.entries(STATUS_LABEL).map(([k, l]) => `<option value="${k}" ${libState.st === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    </div>
+    <div id="lib-list" class="list"></div>
+  </div>`;
+    }
+    function fillLibrary() {
+      const box = $('#lib-list'); if (!box) return;
+      const q = libState.q.toLowerCase();
+      const ns = live().filter(n => (!libState.subj || n.subject === libState.subj) && (!libState.st || status(n) === libState.st) &&
+        (!q || (n.title + ' ' + n.content + ' ' + n.tags.join(' ') + ' ' + n.subject).toLowerCase().includes(q)))
+        .sort((a, b) => a.due.localeCompare(b.due));
+      if (!live().length) {box.innerHTML = `<div class="empty"><p class="muted">No notes yet.</p><a class="btn primary" href="#add">Write your first note</a></div>`; return;}
+      if (!ns.length) {box.innerHTML = `<div class="empty"><p class="muted">No notes match these filters.</p></div>`; return;}
+      const groups = {};
+      ns.forEach(n => (groups[n.subject] = groups[n.subject] || []).push(n));
+      box.innerHTML = Object.keys(groups).sort().map(s => `<div class="label" style="padding:14px 4px 4px">${esc(s)} · ${groups[s].length}</div>${groups[s].map(n => itemRow(n)).join('')}`).join('');
+    }
+
+    /* ---- Note detail ---- */
+    function ladderHTML(n) {
+      const rungs = [...LADDER]; let x = 60; while (x < Math.max(n.interval, 240)) {x *= 2; rungs.push(x);}
+      let nowIdx = rungs.findIndex(r => r >= n.interval); if (nowIdx < 0) nowIdx = rungs.length - 1;
+      return `<div class="ladder" aria-label="Interval ladder, current interval ${n.interval} days">${rungs.map((r, i) =>
+        `<div class="rung ${i < nowIdx ? 'past' : i === nowIdx ? 'now' : ''}"><i></i><span>${i === nowIdx && r !== n.interval ? n.interval : r}d</span></div>`).join('')}</div>`;
+    }
+    function viewNote(id) {
+      const n = getNote(id);
+      if (!n || n.deletedAt) return `<div class="card empty"><h2>Note not found</h2><p class="muted">It may be in the Trash (Settings).</p><a class="btn" href="#library">Back to library</a></div>`;
+      const qf = questionsFor(n);
+      const hist = [...n.history].reverse();
+      return `<div class="stack" style="gap:8px">
+    <a class="small" href="#library">← Library</a>
+    <div class="row"><span class="chip subj">${esc(n.subject)}</span>${chip(n)}${n.tags.map(t => `<span class="tag">#${esc(t)}</span>`).join(' ')}</div>
+    <h1>${esc(n.title)}</h1>
+    <div class="small muted">Created ${fmtDT(n.createdAt)}${n.updatedAt && n.updatedAt !== n.createdAt ? ` · edited ${fmtDT(n.updatedAt)}` : ''}</div>
+  </div>
+  <div class="card stack">
+    <div class="row spread"><div><div class="label">Next revision</div><b>${fmtD(n.due)}</b> <span class="muted small">· interval ${plural(n.interval, 'day')}</span></div>
+      <div class="row"><button class="btn primary" data-act="practise" data-id="${n.id}">Revise now</button><a class="btn" href="#edit-${n.id}">Edit</a></div></div>
+    ${ladderHTML(n)}
+    <div class="row small">
+      <span class="muted">Add an extra revision on</span>
+      <input type="date" id="extra-date" value="${today()}" min="${today()}" style="width:auto">
+      <button class="btn sm" data-act="schedule-extra" data-id="${n.id}">Schedule</button>
+    </div>
+  </div>
+  <div class="card stack"><div class="row spread"><h3>Notes</h3><span class="small muted">${qf.kind === 'manual' ? plural(qf.qs.length, 'own question') : qf.kind === 'auto' ? plural(qf.qs.length, 'basic auto question') : 'no questions'}</span></div>
+    <div class="prewrap">${esc(n.content)}</div>
+    ${n.questions ? `<hr class="sep"><div class="label">Your questions</div><div class="prewrap small">${esc(n.questions)}</div>` : ''}
+  </div>
+  <div class="card"><div class="row spread" style="margin-bottom:6px"><h3>Revision history</h3><span class="small muted">${plural(n.history.length, 'attempt')}</span></div>
+    ${hist.length ? hist.map((h, i) => histHTML(n, h, n.history.length - i, i === 0)).join('') : '<p class="muted small">No revisions yet. The first recall is on ' + fmtD(n.due) + '.</p>'}
+  </div>
+  <div class="row"><button class="btn danger" data-act="delete-note" data-id="${n.id}" data-confirm="Move to Trash?">Delete note</button><span class="small muted">Deleted notes go to the Trash in Settings and can be restored.</span></div>`;
+    }
+    function histHTML(n, h, no, isLatest) {
+      if (editingEval && editingEval.note === n.id && editingEval.att === h.id) return evalEditHTML(n, h, no);
+      const extras = [['Forgotten concepts', h.forgotten], ['Mistakes', h.mistakes], ['Correction / relearning summary', h.correction], ['Feedback', h.feedback]].filter(x => x[1]);
+      return `<div class="hist"><details>
+    <summary><span class="grow">#${no} · ${fmtDT(h.at)}</span><span class="num"><b>${h.score}</b>/100</span></summary>
+    <div class="stack small" style="margin-top:10px;gap:8px">
+      <div class="row muted" style="gap:14px"><span>${h.mode === 'questions' ? 'Question recall' : 'Written recall'}</span><span>Score by ${h.scoreSource === 'ai' ? 'external AI' : 'self'}</span>${h.approx != null ? `<span>Keyword overlap ≈${h.approx}%</span>` : ''}<span>Time ${fmtDur(h.durationSec)}</span>${h.overdue ? `<span>${h.overdue}d late</span>` : ''}</div>
+      <div class="muted">Interval ${h.prevInterval}d → <b>${h.nextInterval}d</b> (next ${parseD(h.nextDue).toLocaleDateString(undefined, {day: 'numeric', month: 'short'})}). ${esc(h.rule || '')}</div>
+      <div class="label">Recalled answer</div><div class="prewrap">${esc(recallText(h))}</div>
+      ${extras.map(([k, v]) => `<div class="label">${k}</div><div class="prewrap">${esc(v)}</div>`).join('')}
+      <div class="row">${isLatest ? `<button class="btn sm" data-act="edit-eval" data-id="${n.id}" data-att="${h.id}">Add / edit AI evaluation</button>` : ''}
+        <button class="btn sm ghost" data-act="copy-hist-prompt" data-id="${n.id}" data-att="${h.id}">Copy AI prompt</button></div>
+    </div></details></div>`;
+    }
+    function evalEditHTML(n, h, no) {
+      return `<div class="hist stack" style="gap:10px">
+    <div class="row spread"><b>#${no} · ${fmtDT(h.at)}</b><span class="small muted">Changing the score re-plans the next revision</span></div>
+    <div class="grid2">
+      <label class="field"><span>Score (0–100)</span><input type="number" id="ev-score" min="0" max="100" value="${h.score}"></label>
+      <label class="field"><span>Score from</span><select id="ev-src"><option value="ai" ${h.scoreSource === 'ai' ? 'selected' : ''}>External AI</option><option value="self" ${h.scoreSource !== 'ai' ? 'selected' : ''}>Myself</option></select></label>
+    </div>
+    <label class="field"><span>Forgotten concepts</span><textarea id="ev-forgotten" rows="3">${esc(h.forgotten)}</textarea></label>
+    <label class="field"><span>Mistakes</span><textarea id="ev-mistakes" rows="3">${esc(h.mistakes)}</textarea></label>
+    <label class="field"><span>Correction / relearning summary</span><textarea id="ev-correction" rows="4">${esc(h.correction)}</textarea></label>
+    <label class="field"><span>Feedback (optional)</span><textarea id="ev-feedback" rows="2">${esc(h.feedback)}</textarea></label>
+    <div class="row"><button class="btn primary" data-act="save-eval" data-id="${n.id}" data-att="${h.id}">Save evaluation</button><button class="btn ghost" data-act="cancel-eval">Cancel</button></div>
+  </div>`;
+    }
+
+    /* ---- Revision session ---- */
+    function startSession(ids) {
+      if (!ids.length) {toast('Nothing to revise right now.'); return;}
+      S = {ids, i: 0, skipped: new Set(), done: [], phase: 'pick'};
+      go('#revise');
+    }
+    function curNote() {return S && getNote(S.ids[S.i]);}
+    function nextInSession() {
+      S.i++;
+      while (S.i < S.ids.length && (!getNote(S.ids[S.i]) || getNote(S.ids[S.i]).deletedAt)) S.i++;
+      S.phase = S.i >= S.ids.length ? 'end' : 'pick';
+      Object.assign(S, {mode: null, recall: '', qa: null, qi: 0, res: null, start: null, showTimer: false, limit: 0});
+      render(); window.scrollTo(0, 0);
+    }
+    function sessionTop() {
+      const total = S.ids.length;
+      return `<div class="stack" style="gap:8px"><div class="rev-top"><span class="label">Revision ${Math.min(S.i + 1, total)} of ${total}</span>
+    <button class="btn sm ghost" data-act="end-session">End session</button></div>
+    <div class="progress"><i style="width:${(S.i / total * 100).toFixed(1)}%"></i></div></div>`;
+    }
+    function viewSession() {
+      if (S.phase === 'end') return viewSessionEnd();
+      const n = curNote(); if (!n) {nextInSession(); return '';}
+      const head = `<div class="row"><span class="chip subj">${esc(n.subject)}</span>${chip(n)}<span class="small muted">Attempt #${n.history.length + 1}${lastScore(n) != null ? ` · last score ${lastScore(n)}` : ''}</span></div>
+    <h1 class="prompt-title">${esc(n.title)}</h1>`;
+      if (S.phase === 'pick') {
+        const qf = questionsFor(n);
+        return sessionTop() + `<div class="card stack" style="gap:16px">${head}
+      <p class="muted">Your notes stay hidden until you finish. Choose how to recall:</p>
+      <div class="modes">
+        <button class="mode" data-act="mode-written"><b>Written recall</b><span class="muted small">Write everything you remember on a blank page, then compare with your notes.</span></button>
+        <button class="mode" data-act="mode-qa" ${qf.qs.length ? '' : 'disabled'}><b>Question recall</b><span class="muted small">${qf.kind === 'manual' ? `${plural(qf.qs.length, 'question')} you wrote, one at a time.` : qf.kind === 'auto' ? `${plural(qf.qs.length, 'basic fill-in-the-blank prompt')} made from your note lines (simple rules, not AI). Add your own questions in the note for better ones.` : 'No questions available. Add some in the note editor.'}</span></button>
+      </div>
+      <div class="row"><button class="btn ghost sm" data-act="skip">${S.skipped.has(n.id) ? 'Skip for today' : 'Skip for now'}</button></div>
+    </div>`;
+      }
+      if (S.phase === 'written') {
+        return sessionTop() + `<div class="card stack">${head}
+      <div class="row spread">
+        <label class="row small" style="gap:6px"><input type="checkbox" id="t-show" ${S.showTimer ? 'checked' : ''}> Timer</label>
+        <div class="row small" ${S.showTimer ? '' : 'hidden'} id="t-wrap">
+          <select id="t-limit" style="width:auto;padding:4px 8px">${[0, 2, 3, 5, 10, 15].map(m => `<option value="${m}" ${S.limit === m ? 'selected' : ''}>${m ? m + ' min limit' : 'No limit'}</option>`).join('')}</select>
+          <span class="timer" id="t-clock">0:00</span>
+        </div>
+      </div>
+      <textarea class="write" id="recall" data-autofocus placeholder="Write everything you remember about this topic: definitions, facts, numbers, connections, examples. Don't peek.">${esc(S.recall)}</textarea>
+      <div class="row"><button class="btn primary" data-act="submit-written">Submit and compare</button><span class="small muted"><span class="kbd">Ctrl</span> + <span class="kbd">Enter</span></span>
+        <button class="btn ghost sm" style="margin-left:auto" data-act="back-pick">Change mode</button></div>
+    </div>`;
+      }
+      if (S.phase === 'qa') {
+        const x = S.qa[S.qi], total = S.qa.length;
+        return sessionTop() + `<div class="card stack">${head}
+      <div class="row spread"><span class="label">Question ${S.qi + 1} of ${total}${S.qkind === 'auto' ? ' · basic auto prompt' : ''}</span></div>
+      <h2 style="font-family:var(--f-body);font-weight:700;font-size:1.15rem">${esc(x.q)}</h2>
+      ${x.revealed ? `
+        <div class="grid2">
+          <div class="card pane yours" style="padding:12px"><div class="label">Your answer</div><div class="prewrap">${esc(x.ans || '(blank)')}</div></div>
+          <div class="card pane" style="padding:12px"><div class="label">Reference answer</div><div class="prewrap">${esc(x.a || '(no answer written)')}</div>${x.ref ? `<div class="small muted" style="margin-top:6px">${esc(x.ref)}</div>` : ''}</div>
+        </div>
+        <div class="row"><span class="small muted">How did you do?</span>
+          <button class="btn" data-act="qa-mark" data-v="g"><span class="mark-g">●</span> Got it</button>
+          <button class="btn" data-act="qa-mark" data-v="p"><span class="mark-p">●</span> Partly</button>
+          <button class="btn" data-act="qa-mark" data-v="m"><span class="mark-m">●</span> Missed</button></div>`
+            : `<textarea id="qa-ans" rows="4" data-autofocus placeholder="Type your answer from memory">${esc(x.ans || '')}</textarea>
+        <div class="row"><button class="btn primary" data-act="qa-submit">Show answer</button><span class="small muted"><span class="kbd">Ctrl</span> + <span class="kbd">Enter</span></span></div>`}
+    </div>`;
+      }
+      if (S.phase === 'result') return sessionTop() + viewResult(n);
+      return '';
+    }
+    function viewResult(n) {
+      const r = S.res, attemptNo = n.history.length + 1;
+      let analysis;
+      if (S.mode === 'written') {
+        const ov = S.ov;
+        analysis = `<div class="card stack">
+      <div class="row spread"><h3>Approximate check</h3><span class="chip">keyword overlap, not meaning</span></div>
+      ${ov.total ? `<p class="small muted">${ov.found.length} of ${ov.total} key words from your notes appear in your recall (≈${ov.pct}%). This only matches words. It misses ideas you wrote in different words and can't detect wrong statements. Judge the score yourself below, or export to an AI for a proper evaluation.</p>
+      <div class="grid2">
+        <div class="stack" style="gap:6px"><div class="label">Words you used (${ov.found.length})</div><div class="terms">${ov.found.slice(0, 40).map(w => `<span class="term hit">${esc(w)}</span>`).join('') || '<span class="small muted">none</span>'}</div></div>
+        <div class="stack" style="gap:6px"><div class="label">Words not found (${ov.missing.length})</div><div class="terms">${ov.missing.slice(0, 40).map(w => `<span class="term miss">${esc(w)}</span>`).join('') || '<span class="small muted">none</span>'}</div></div>
+      </div>` : '<p class="small muted">Your notes are too short for a keyword check.</p>'}
+      <p class="small muted"><b>Incorrect statements:</b> not detected automatically. Check them against your notes, or use the AI export.</p>
+    </div>`;
+      } else {
+        const c = {g: 0, p: 0, m: 0}; S.qa.forEach(x => c[x.mark]++);
+        analysis = `<div class="card stack"><div class="row spread"><h3>Your answers</h3><span class="small muted"><span class="mark-g">●</span> ${c.g} got · <span class="mark-p">●</span> ${c.p} partly · <span class="mark-m">●</span> ${c.m} missed</span></div>
+      ${S.qa.map((x, i) => `<div class="qa-item small"><b>${i + 1}. ${esc(x.q)}</b><div><span class="muted">You:</span> ${esc(x.ans || '(blank)')}</div><div><span class="muted">Reference:</span> ${esc(x.a)}</div><div class="mark-${x.mark}">${({g: 'Got it', p: 'Partly', m: 'Missed'})[x.mark]}</div></div>`).join('')}
+    </div>`;
+      }
+      const preview = r.score === '' || r.score == null || isNaN(+r.score) ? null : computeNext({I: n.interval, overdue: Math.max(0, diffDays(today(), n.due)), score: +r.score, prevScores: n.history.map(h => h.score), lapses: n.lapses});
+      const quick = [[35, 'Weak', 'below 50'], [62, 'Partial', '50–74'], [82, 'Good', '75–89'], [95, 'Strong', '90–100']];
+      return `
+  ${S.mode === 'written' ? `<div class="compare">
+    <div class="card pane"><div class="label" style="margin-bottom:8px">Original notes</div><pre>${esc(n.content)}</pre></div>
+    <div class="card pane yours"><div class="label" style="margin-bottom:8px">Your recall · ${fmtDur(S.duration)}</div><pre>${esc(S.recall || '(nothing written)')}</pre></div>
+  </div>` : `<div class="card pane"><div class="label" style="margin-bottom:8px">Original notes</div><pre>${esc(n.content)}</pre></div>`}
+  ${analysis}
+  <div class="card stack">
+    <h3>Export for AI evaluation</h3>
+    <p class="small muted">Paste into ChatGPT, Gemini, Claude or any AI, then come back and enter its score below. Works offline, no account or API.</p>
+    <div class="row">
+      <button class="btn primary" data-act="copy-prompt">Copy AI evaluation prompt</button>
+      <button class="btn" data-act="dl-txt">Download TXT</button>
+      <button class="btn" data-act="dl-md">Download Markdown</button>
+      <button class="btn" data-act="copy-raw">Copy raw notes & recall</button>
+    </div>
+    <details><summary class="small">Show prompt text</summary><textarea readonly rows="10" style="margin-top:8px;font-family:var(--f-mono);font-size:.8rem">${esc(promptText(n, recallText(curAtt()), attemptNo, lastScore(n)))}</textarea></details>
+  </div>
+  <div class="card stack" id="evalCard">
+    <div class="row spread"><h3>Score this attempt</h3>
+      <div class="seg" role="group" aria-label="Score from"><button class="${r.source === 'self' ? 'on' : ''}" data-act="res-src" data-v="self">Self-evaluated</button><button class="${r.source === 'ai' ? 'on' : ''}" data-act="res-src" data-v="ai">From external AI</button></div></div>
+    <div class="scorebtns">${quick.map(([v, l, rng]) => `<button class="scorebtn ${+r.score === v ? 'on' : ''}" data-act="res-quick" data-v="${v}"><b>${l}</b><small>${rng}</small></button>`).join('')}</div>
+    <div class="row"><label class="field" style="width:140px"><span>Exact score</span><input type="number" id="res-score" min="0" max="100" value="${esc(r.score)}" placeholder="0–100"></label>
+      ${S.mode === 'questions' ? `<span class="small muted" style="align-self:flex-end;padding-bottom:10px">Pre-filled from your marks: got = 1, partly = ½.</span>` : ''}</div>
+    <div class="next-preview" id="res-preview">${preview ? `Next revision in <b>${plural(preview.next, 'day')}</b> (${parseD(addDays(today(), preview.next)).toLocaleDateString(undefined, {weekday: 'short', day: 'numeric', month: 'short'})}). ${esc(preview.rule)}` : 'Pick a score to see when this comes back.'}</div>
+    <details ${r.source === 'ai' || r.forgotten || r.mistakes || r.correction ? 'open' : ''}><summary>Evaluation details <span class="small muted">(paste from the AI or write your own)</span></summary>
+      <div class="stack" style="margin-top:10px">
+        <label class="field"><span>Forgotten concepts</span><textarea data-res="forgotten" rows="3">${esc(r.forgotten)}</textarea></label>
+        <label class="field"><span>Mistakes</span><textarea data-res="mistakes" rows="3">${esc(r.mistakes)}</textarea></label>
+        <label class="field"><span>Correction / relearning summary</span><textarea data-res="correction" rows="4">${esc(r.correction)}</textarea></label>
+        <label class="field"><span>Feedback (optional)</span><textarea data-res="feedback" rows="2">${esc(r.feedback)}</textarea></label>
+      </div></details>
+    <div class="row"><button class="btn primary lg" data-act="save-attempt">Save attempt${S.i + 1 < S.ids.length ? ' & next' : ''}</button>
+      <span class="small muted">You can add the AI's evaluation later from the note's history.</span></div>
+  </div>`;
+    }
+    function curAtt() {
+      return S.mode === 'questions' ? {mode: 'questions', qa: S.qa} : {mode: 'written', recall: S.recall};
+    }
+    function viewSessionEnd() {
+      const d = S.done;
+      const avg = d.length ? Math.round(d.reduce((s, x) => s + x.score, 0) / d.length) : null;
+      return `<div class="card stack" style="gap:14px">
+    <div class="label">Session finished</div><h1>${d.length ? `${plural(d.length, 'note')} revised` : 'No attempts saved'}</h1>
+    ${avg != null ? `<p class="muted">Average score ${avg}. Each note has been rescheduled from its score.</p>` : ''}
+    ${d.length ? `<div class="tablewrap"><table><thead><tr><th>Topic</th><th style="text-align:right">Score</th><th>Next</th></tr></thead><tbody>
+      ${d.map(x => `<tr><td><a href="#note-${x.id}">${esc(x.title)}</a></td><td class="n">${x.score}</td><td>${fmtD(x.nextDue)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    <div class="row"><button class="btn primary" data-act="finish">Back to Today</button>${queue().all.length ? `<button class="btn" data-act="start">Continue with ${queue().all.length} remaining</button>` : ''}</div>
+  </div>`;
+    }
+    let ticker = null;
+    function startTicker() {
+      clearInterval(ticker);
+      const tick = () => {
+        if (!S || S.phase !== 'written') {clearInterval(ticker); return;}
+        const el = $('#t-clock'); if (!el) return;
+        const s = Math.floor((Date.now() - S.start) / 1000);
+        el.textContent = fmtDur(s);
+        el.classList.toggle('over', S.limit > 0 && s >= S.limit * 60);
+      };
+      tick(); ticker = setInterval(tick, 1000);
+    }
+    function saveAttempt() {
+      const n = curNote(); const r = S.res;
+      const score = Math.round(+r.score);
+      if (r.score === '' || r.score == null || isNaN(score) || score < 0 || score > 100) {toast('Enter a score from 0 to 100 first.', 'bad'); $('#res-score')?.focus(); return;}
+      const att = {
+        id: uid(), at: new Date().toISOString(), mode: S.mode, recall: S.mode === 'written' ? S.recall : '', qa: S.mode === 'questions' ? S.qa.map(({q, a, ans, mark, ref}) => ({q, a, ans, mark, ref})) : null,
+        durationSec: S.duration, approx: S.mode === 'written' ? (S.ov.pct ?? null) : null, score, scoreSource: r.source,
+        forgotten: r.forgotten.trim(), mistakes: r.mistakes.trim(), correction: r.correction.trim(), feedback: r.feedback.trim(),
+        overdue: Math.max(0, diffDays(today(), n.due))
+      };
+      applyAttempt(n, att);
+      if (!save()) {n.history.pop(); return;}
+      lsDel('recalldesk.recalldraft');
+      S.done.push({id: n.id, title: n.title, score, nextDue: n.due});
+      toast(`Saved · next revision ${fmtD(n.due).toLowerCase()}`);
+      nextInSession();
+    }
+
+    /* ---- Stats ---- */
+    function viewStats() {
+      const ns = live();
+      const atts = []; ns.forEach(n => n.history.forEach((h, i) => atts.push({n, h, i})));
+      if (!atts.length) return `<h1>Stats</h1><div class="card empty"><h2>No revisions yet</h2><p class="muted">Statistics appear after your first saved recall attempt.</p></div>`;
+      // weekly averages, last 12 weeks
+      const now = new Date(); const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+      const weeks = [];
+      for (let w = 11; w >= 0; w--) {const s = new Date(monday); s.setDate(s.getDate() - w * 7); weeks.push({start: s, sum: 0, c: 0});}
+      atts.forEach(({h}) => {const d = new Date(h.at); for (let i = weeks.length - 1; i >= 0; i--) {if (d >= weeks[i].start) {weeks[i].sum += h.score; weeks[i].c++; break;} } });
+      const W = 640, H = 180, L = 34, R = 10, T = 12, B = 28;
+      const xs = i => L + i * (W - L - R) / 11, ys = v => T + (100 - v) * (H - T - B) / 100;
+      const pts = weeks.map((w, i) => w.c ? [xs(i), ys(w.sum / w.c), Math.round(w.sum / w.c), w.c] : null).filter(Boolean);
+      const chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Average recall score per week">
+    ${[0, 50, 75, 100].map(v => `<line class="grid" x1="${L}" x2="${W - R}" y1="${ys(v)}" y2="${ys(v)}"/><text x="${L - 6}" y="${ys(v) + 4}" text-anchor="end">${v}</text>`).join('')}
+    ${weeks.map((w, i) => i % 3 === 2 || i === 11 ? `<text x="${xs(i)}" y="${H - 8}" text-anchor="${i === 11 ? 'end' : 'middle'}">${w.start.toLocaleDateString(undefined, {day: 'numeric', month: 'short'})}</text>` : '').join('')}
+    ${pts.length > 1 ? `<path class="area" d="M${pts[0][0]},${ys(0)} ${pts.map(p => `L${p[0]},${p[1]}`).join(' ')} L${pts[pts.length - 1][0]},${ys(0)} Z" opacity=".7"/><polyline class="ln" points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}"/>` : ''}
+    ${pts.map((p, i) => `<circle class="dot" cx="${p[0]}" cy="${p[1]}" r="${i === pts.length - 1 ? 5 : 3.5}"><title>${p[2]} avg · ${p[3]} attempts</title></circle>`).join('')}
+    ${pts.length ? `<text x="${pts[pts.length - 1][0]}" y="${pts[pts.length - 1][1] - 10}" text-anchor="middle" style="fill:var(--ink);font-weight:600">${pts[pts.length - 1][2]}</text>` : ''}
+  </svg>`;
+      // by attempt number
+      const byNo = [1, 2, 3, 4, 5].map(k => {const a = atts.filter(x => k < 5 ? x.i === k - 1 : x.i >= 4); return {k, c: a.length, avg: a.length ? Math.round(a.reduce((s, x) => s + x.h.score, 0) / a.length) : null};});
+      // retention improvement
+      const multi = ns.filter(n => n.history.length >= 2);
+      const firstAvg = multi.length ? Math.round(multi.reduce((s, n) => s + n.history[0].score, 0) / multi.length) : null;
+      const lastAvg = multi.length ? Math.round(multi.reduce((s, n) => s + lastScore(n), 0) / multi.length) : null;
+      // forgetting
+      const forget = ns.filter(n => n.history.length >= 1).map(n => ({n, rate: n.history.filter(h => h.score < 50).length / n.history.length, avg: Math.round(n.history.reduce((s, h) => s + h.score, 0) / n.history.length)}))
+        .filter(x => x.rate > 0 || x.avg < 75).sort((a, b) => b.rate - a.rate || a.avg - b.avg).slice(0, 6);
+      // subjects
+      const subs = {}; ns.forEach(n => {const s = subs[n.subject] = subs[n.subject] || {notes: 0, scored: 0, sum: 0, pending: 0, weak: 0}; s.notes++; const l = lastScore(n); if (l != null) {s.scored++; s.sum += l;} if (['due', 'overdue'].includes(status(n))) s.pending++; if (isWeak(n)) s.weak++;});
+      const subRows = Object.entries(subs).map(([k, s]) => ({k, ...s, avg: s.scored ? Math.round(s.sum / s.scored) : null})).sort((a, b) => (a.avg ?? 999) - (b.avg ?? 999));
+      const t = today(); const last7 = atts.filter(x => diffDays(t, dstr(new Date(x.h.at))) < 7).length;
+      return `<h1>Stats</h1>
+  <div class="figs" style="grid-template-columns:repeat(3,1fr)">
+    <div class="fig"><span class="label">Recall sessions</span><b>${atts.length}</b></div>
+    <div class="fig"><span class="label">Last 7 days</span><b>${last7}</b></div>
+    <div class="fig"><span class="label">Avg score</span><b>${Math.round(atts.reduce((s, x) => s + x.h.score, 0) / atts.length)}</b></div>
+  </div>
+  <div class="card stack"><div class="row spread"><h3>Recall score over time</h3><span class="small muted">weekly average, last 12 weeks</span></div><div style="overflow-x:auto">${chart}</div></div>
+  <div class="grid2">
+    <div class="card stack"><h3>Retention by attempt</h3><p class="small muted">Average score on the 1st, 2nd, 3rd… recall of a note. Rising bars mean memories are holding even as gaps grow.</p>
+      ${byNo.map(b => `<div class="hbar"><span>${b.k < 5 ? '#' + b.k : '#5+'} <span class="muted">(${b.c})</span></span><div class="track"><i style="width:${b.avg ?? 0}%"></i></div><span class="num" style="text-align:right">${b.avg ?? '—'}</span></div>`).join('')}
+    </div>
+    <div class="card stack"><h3>Improvement</h3>
+      ${multi.length ? `<p>Across <b>${plural(multi.length, 'note')}</b> revised at least twice, the first attempt averaged <b class="num">${firstAvg}</b> and the latest averages <b class="num">${lastAvg}</b>.</p>
+      <p class="small muted">The latest attempts usually come after longer gaps, so a steady score here is already progress.</p>` : '<p class="muted small">Shows once a note has been revised at least twice.</p>'}
+    </div>
+  </div>
+  <div class="card stack"><h3>Most often forgotten</h3>
+    ${forget.length ? `<div class="tablewrap"><table><thead><tr><th>Topic</th><th>Subject</th><th style="text-align:right">Forgot</th><th style="text-align:right">Avg</th></tr></thead><tbody>
+      ${forget.map(x => `<tr><td><a href="#note-${x.n.id}">${esc(x.n.title)}</a></td><td>${esc(x.n.subject)}</td><td class="n">${x.n.history.filter(h => h.score < 50).length}/${x.n.history.length}</td><td class="n">${x.avg}</td></tr>`).join('')}</tbody></table></div>`
+          : '<p class="muted small">Nothing stands out yet. Notes appear here after a score below 50, or an average below 75.</p>'}
+  </div>
+  <div class="card stack"><h3>Subjects needing revision</h3><p class="small muted">Sorted by average latest score, weakest first.</p>
+    <div class="tablewrap"><table><thead><tr><th>Subject</th><th style="text-align:right">Notes</th><th style="text-align:right">Avg latest</th><th style="text-align:right">Due</th><th style="text-align:right">Weak</th></tr></thead><tbody>
+    ${subRows.map(s => `<tr><td>${esc(s.k)}</td><td class="n">${s.notes}</td><td class="n">${s.avg ?? '—'}</td><td class="n">${s.pending}</td><td class="n">${s.weak}</td></tr>`).join('')}</tbody></table></div>
+  </div>`;
+    }
+
+    /* ---- Settings ---- */
+    function notifState() {
+      if (!('Notification' in window)) return 'unsupported';
+      return Notification.permission;
+    }
+    function viewSettings() {
+      const s = db.settings, ns = notifState(), trash = db.notes.filter(n => n.deletedAt);
+      return `<h1>Settings</h1>
+  <div class="card stack"><h3>Appearance</h3>
+    <div class="seg" role="group" aria-label="Theme">${['system', 'light', 'dark'].map(t => `<button class="${s.theme === t ? 'on' : ''}" data-act="theme" data-v="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>
+  </div>
+  <div class="card stack"><h3>Reminders</h3>
+    <div class="row">
+      <label class="field" style="width:150px"><span>Daily reminder time</span><input type="time" id="set-time" value="${esc(s.remindTime)}"></label>
+      <div class="field"><span>Browser notification</span>
+        <div class="row">${s.notify && ns === 'granted' ? `<button class="btn" data-act="notif-off">Turn off</button><button class="btn ghost sm" data-act="notif-test">Send test</button>` : `<button class="btn" data-act="notif-on" ${ns === 'unsupported' || ns === 'denied' ? 'disabled' : ''}>Turn on</button>`}
+        <span class="small muted">${ns === 'unsupported' ? 'Not supported in this browser' : ns === 'denied' ? 'Blocked. Allow notifications for this page in browser settings.' : s.notify && ns === 'granted' ? 'On' : 'Off'}</span></div></div>
+    </div>
+    <div class="notice info small">How reminders work here: the app sends at most one notification a day, at or after your reminder time, listing what's due and overdue. Clicking it opens Today. A web page can only do this <b>while it's open in a browser tab</b> (pinned or in the background is fine). For a reminder that arrives even when the app is closed, add the daily calendar reminder below to your phone or computer calendar.</div>
+    <div class="row"><button class="btn" data-act="dl-ics">Download daily calendar reminder (.ics)</button><span class="small muted">Repeats every day at ${esc(s.remindTime)} with an alert.</span></div>
+  </div>
+  <div class="card stack"><h3>Revision</h3>
+    <label class="field" style="max-width:220px"><span>Daily session limit (notes)</span><input type="number" id="set-limit" min="5" max="300" value="${s.dailyLimit}"></label>
+    <p class="small muted">Schedule: first recall after 1 day, then 3, 7, 14, 30, 60 days and doubling. Strong scores (90+) multiply the next step by 1.5, good (75–89) take the next step, partial (50–74) halve the current gap, weak (below 50) bring it back tomorrow. Late but good recalls earn extra credit, and frequently forgotten notes grow more slowly.</p>
+  </div>
+  <div class="card stack"><h3>Your data</h3>
+    <p class="small muted">Everything is stored in this browser on this device (${live().length} notes, ${db.notes.reduce((s, n) => s + n.history.length, 0)} revision records). Last backup: <b>${s.lastBackup ? fmtD(s.lastBackup) : 'never'}</b>.</p>
+    <div class="row"><button class="btn primary" data-act="export-backup">Export backup (JSON)</button>
+      <label class="btn">Restore from backup…<input type="file" id="import-file" accept=".json,application/json" hidden></label>
+      <button class="btn ghost" data-act="persist">Ask browser to keep data</button></div>
+    ${pendingImport ? `<div class="notice stack"><b>Backup from ${esc(pendingImport.when)}: ${plural(pendingImport.data.notes.filter(n => !n.deletedAt).length, 'note')}</b>
+      <span class="small">Merge adds notes you don't have and keeps whichever copy of a note has more revision history. Replace swaps everything for the backup; your current data is saved aside first.</span>
+      <div class="row"><button class="btn primary" data-act="import-merge">Merge</button><button class="btn danger" data-act="import-replace" data-confirm="Replace everything?">Replace all</button><button class="btn ghost" data-act="import-cancel">Cancel</button></div></div>` : ''}
+  </div>
+  <div class="card stack"><h3>Trash <span class="small muted">(${trash.length})</span></h3>
+    ${trash.length ? `<div class="list">${trash.map(n => `<div class="item" style="cursor:default"><div class="grow"><div class="t">${esc(n.title)}</div><div class="meta">${esc(n.subject)} · deleted ${fmtDT(n.deletedAt)} · ${plural(n.history.length, 'revision')}</div></div>
+      <button class="btn sm" data-act="restore-note" data-id="${n.id}">Restore</button><button class="btn sm danger" data-act="purge-note" data-id="${n.id}" data-confirm="Delete forever?">Delete forever</button></div>`).join('')}</div>`
+          : '<p class="small muted">Deleted notes wait here until you remove them for good.</p>'}
+  </div>
+  <p class="small muted">Recall Desk works offline. No account, no server, no AI API.</p>`;
+    }
+    function exportBackup() {
+      const t = today();
+      db.settings.lastBackup = t;
+      const ok = download(`recall-desk-backup-${t}.json`, JSON.stringify(db, null, 1), 'application/json');
+      if (ok) {save(); toast('Backup downloaded'); render();}
+    }
+    function mergeImport(data) {
+      let added = 0, updated = 0;
+      data.notes.forEach(bn => {
+        const cur = getNote(bn.id);
+        if (!cur) {db.notes.push(bn); added++;}
+        else if (bn.history.length > cur.history.length || (bn.history.length === cur.history.length && (bn.updatedAt || '') > (cur.updatedAt || ''))) {
+          Object.assign(cur, bn); updated++;
+        }
+      });
+      return {added, updated};
+    }
+
+    /* ---- reminders ---- */
+    let swReg = null;
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      navigator.serviceWorker.register('sw.js').then(r => {swReg = r;}).catch(() => { });
+    }
+    function notify(title, body) {
+      const opts = {body, tag: 'recalldesk-daily', icon: 'icon.svg', data: {url: location.href.split('#')[0] + '#today'}};
+      if (swReg && swReg.showNotification) {swReg.showNotification(title, opts).catch(() => { }); return;}
+      try {const n = new Notification(title, opts); n.onclick = () => {window.focus(); location.hash = '#today'; n.close();};}
+      catch (e) {toast(title + ': ' + body);}
+    }
+    function checkReminder() {
+      updateBadge();
+      const s = db.settings, t = today();
+      if (!s.notify || notifState() !== 'granted' || s.lastNotified === t) return;
+      const q = queue(); if (!q.all.length) return;
+      const now = new Date(), [h, m] = s.remindTime.split(':').map(Number);
+      if (now.getHours() * 60 + now.getMinutes() < h * 60 + m) return;
+      s.lastNotified = t; save();
+      notify(`${plural(q.all.length, 'note')} to recall`, q.over.length ? `${q.over.length} overdue, ${q.due.length} due today. Tap to start.` : `${q.due.length} due today. Tap to start.`);
+    }
+    function icsFile() {
+      const [h, m] = db.settings.remindTime.split(':');
+      const d = today().replace(/-/g, '');
+      const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+      return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Recall Desk//EN', 'BEGIN:VEVENT', 'UID:recalldesk-daily-reminder', 'DTSTAMP:' + stamp,
+        `DTSTART:${d}T${h}${m}00`, 'DURATION:PT20M', 'RRULE:FREQ=DAILY', 'SUMMARY:Revision time (Recall Desk)',
+        'DESCRIPTION:Open Recall Desk and press Start revision. Overdue notes come first.', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Revision time', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    }
+
+    /* ---- examples ---- */
+    function loadExamples() {
+      const now = new Date().toISOString(), t = today();
+      const ex = [
+        {subject: 'Polity', title: 'Writs under Article 32', content: 'Article 32: Right to constitutional remedies (heart and soul of the Constitution, per Ambedkar)\nHabeas corpus: produce the detained person; against unlawful detention\nMandamus: "we command"; orders a public official to perform a duty\nProhibition: higher court stops a lower court from exceeding jurisdiction (before judgment)\nCertiorari: higher court quashes an order of a lower court (after judgment)\nQuo warranto: "by what authority"; challenges illegal claim to a public office\nHigh Courts issue writs under Article 226, wider than Article 32', questions: 'Q: Which writ is used against unlawful detention?\nA: Habeas corpus\nQ: Difference between prohibition and certiorari?\nA: Prohibition is issued before the lower court decides (preventive); certiorari quashes an order already passed (curative).\nWhich article lets High Courts issue writs? :: Article 226'},
+        {subject: 'Science', title: 'Newton\'s laws of motion', content: 'First law (inertia): a body stays at rest or uniform motion unless an external force acts\nSecond law: F = ma; force equals rate of change of momentum\nThird law: every action has an equal and opposite reaction, acting on different bodies\nSI unit of force: newton (N) = kg·m/s²\nMomentum p = mv; conserved when no external force acts', questions: ''},
+        {subject: 'History', title: 'Revolt of 1857: key centres', content: 'Started at Meerut on 10 May 1857 when sepoys revolted\nDelhi: Bahadur Shah Zafar proclaimed emperor; British commander John Nicholson\nKanpur: Nana Saheb, with Tantia Tope\nLucknow: Begum Hazrat Mahal\nJhansi: Rani Lakshmibai, died fighting near Gwalior in 1858\nImmediate cause: greased cartridges of the Enfield rifle', questions: ''}
+      ];
+      ex.forEach(e => db.notes.push(Object.assign({id: uid(), createdAt: now, updatedAt: now, interval: 1, due: t, lapses: 0, history: [], deletedAt: null, tags: ['example']}, e)));
+      if (save()) {toast('Loaded 3 example notes, due today'); render();}
+    }
+
+    /* ============ events ============ */
+    document.addEventListener('click', e => {
+      const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
+      if (el.dataset.confirm && !el.classList.contains('armed')) {
+        e.preventDefault();
+        const orig = el.innerHTML; el.classList.add('armed'); el.textContent = el.dataset.confirm;
+        setTimeout(() => {if (el.isConnected) {el.classList.remove('armed'); el.innerHTML = orig;} }, 4000);
+        return;
+      }
+      const act = el.dataset.act, id = el.dataset.id, v = el.dataset.v;
+      const n = id ? getNote(id) : null;
+      switch (act) {
+        case 'open-note': go('#note-' + id); break;
+        case 'start': S = null; startSession(queue().all.slice(0, db.settings.dailyLimit).map(n => n.id)); break;
+        case 'practise': startSession([id]); break;
+        case 'load-examples': loadExamples(); break;
+        case 'save-add': saveNote(true); break;
+        case 'schedule-extra': {
+          const d = $('#extra-date').value; if (!d) return;
+          if (d >= n.due) {toast(`Already due ${fmtD(n.due).toLowerCase()}, which is the same or sooner.`); return;}
+          n.due = d;
+          if (save()) {toast(`Extra revision set for ${fmtD(n.due).toLowerCase()}`); render();}
+          break;
+        }
+        case 'delete-note': n.deletedAt = new Date().toISOString(); if (save()) {toast('Moved to Trash'); go('#library');} break;
+        case 'restore-note': n.deletedAt = null; if (n.due < today()) n.due = today(); if (save()) {toast('Restored'); render();} break;
+        case 'purge-note': db.notes = db.notes.filter(x => x.id !== id); if (save()) {toast('Deleted forever'); render();} break;
+        case 'edit-eval': editingEval = {note: id, att: el.dataset.att}; render(); break;
+        case 'cancel-eval': editingEval = null; render(); break;
+        case 'save-eval': {
+          const h = n.history.find(x => x.id === el.dataset.att);
+          const sc = Math.round(+$('#ev-score').value);
+          if (isNaN(sc) || sc < 0 || sc > 100 || $('#ev-score').value === '') {toast('Score must be 0–100.', 'bad'); return;}
+          const before = h.score;
+          Object.assign(h, {score: sc, scoreSource: $('#ev-src').value, forgotten: $('#ev-forgotten').value.trim(), mistakes: $('#ev-mistakes').value.trim(), correction: $('#ev-correction').value.trim(), feedback: $('#ev-feedback').value.trim(), editedAt: new Date().toISOString()});
+          if (h === n.history[n.history.length - 1] && sc !== before) reapplyLatest(n);
+          editingEval = null;
+          if (save()) {toast(sc !== before ? `Saved · next revision ${fmtD(n.due).toLowerCase()}` : 'Evaluation saved'); render();}
+          break;
+        }
+        case 'copy-hist-prompt': {
+          const idx = n.history.findIndex(x => x.id === el.dataset.att), h = n.history[idx];
+          copy(promptText(n, recallText(h), idx + 1, idx > 0 ? n.history[idx - 1].score : null), 'AI prompt copied');
+          break;
+        }
+        /* session */
+        case 'mode-written': {
+          let draft = null; try {draft = JSON.parse(lsGet('recalldesk.recalldraft') || 'null');} catch (_) { }
+          Object.assign(S, {phase: 'written', mode: 'written', recall: draft && draft.id === curNote().id ? draft.text : '', start: Date.now(), showTimer: false, limit: 0});
+          render(); break;
+        }
+        case 'mode-qa': {
+          const qf = questionsFor(curNote());
+          Object.assign(S, {phase: 'qa', mode: 'questions', qkind: qf.kind, qa: qf.qs.map(x => ({...x, ans: '', mark: null, revealed: false})), qi: 0, start: Date.now()});
+          render(); break;
+        }
+        case 'back-pick': S.phase = 'pick'; render(); break;
+        case 'skip': {
+          const cid = S.ids[S.i];
+          if (!S.skipped.has(cid)) {S.skipped.add(cid); S.ids.push(cid);}
+          S.ids.splice(S.i, 1); S.i--; nextInSession(); break;
+        }
+        case 'end-session': S.phase = 'end'; render(); break;
+        case 'finish': S = null; go('#today'); break;
+        case 'submit-written': submitWritten(); break;
+        case 'qa-submit': qaSubmit(); break;
+        case 'qa-mark': {
+          S.qa[S.qi].mark = v;
+          if (S.qi + 1 < S.qa.length) {S.qi++; render();}
+          else {
+            const sc = Math.round(S.qa.reduce((s, x) => s + (x.mark === 'g' ? 1 : x.mark === 'p' ? .5 : 0), 0) / S.qa.length * 100);
+            S.duration = Math.round((Date.now() - S.start) / 1000);
+            S.res = {score: sc, source: 'self', forgotten: S.qa.filter(x => x.mark !== 'g').map(x => `${x.q.replace(/^Fill the blank: /, '')} → ${x.a}`).join('\n'), mistakes: '', correction: '', feedback: ''};
+            S.phase = 'result'; render(); window.scrollTo(0, 0);
+          }
+          break;
+        }
+        case 'res-quick': S.res.score = +v; render(); $('#evalCard')?.scrollIntoView({block: 'nearest'}); break;
+        case 'res-src': S.res.source = v; $$('[data-act=res-src]').forEach(b => b.classList.toggle('on', b.dataset.v === v)); break;
+        case 'save-attempt': saveAttempt(); break;
+        case 'copy-prompt': {const c = curNote(); copy(promptText(c, recallText(curAtt()), c.history.length + 1, lastScore(c)), 'AI evaluation prompt copied'); break;}
+        case 'copy-raw': {const c = curNote(); copy(rawText(c, recallText(curAtt())), 'Notes and recall copied'); break;}
+        case 'dl-txt': {const c = curNote(); download(`recall-${slug(c.title)}-attempt${c.history.length + 1}.txt`, promptText(c, recallText(curAtt()), c.history.length + 1, lastScore(c)), 'text/plain'); break;}
+        case 'dl-md': {const c = curNote(); download(`recall-${slug(c.title)}-attempt${c.history.length + 1}.md`, promptMd(c, recallText(curAtt()), c.history.length + 1, lastScore(c)), 'text/markdown'); break;}
+        case 'spread-backlog': {
+          const lim = db.settings.dailyLimit, over = queue().over, t = today();
+          over.forEach((x, i) => {x.due = addDays(t, Math.floor(i / lim));});
+          if (save()) {toast(`Spread ${over.length} notes over ${Math.ceil(over.length / lim)} days`); render();}
+          break;
+        }
+        /* settings */
+        case 'theme': db.settings.theme = v; applyTheme(); save(); render(); break;
+        case 'notif-on':
+          Notification.requestPermission().then(p => {
+            if (p === 'granted') {db.settings.notify = true; db.settings.lastNotified = ''; save(); toast('Notifications on'); checkReminder();}
+            else toast('Permission not granted. Notifications stay off.', 'bad');
+            render();
+          });
+          break;
+        case 'notif-off': db.settings.notify = false; save(); render(); break;
+        case 'notif-test': {const q = queue(); notify('Recall Desk test', `${plural(q.all.length, 'note')} in today's queue.`); break;}
+        case 'dl-ics': if (download('recall-desk-daily-reminder.ics', icsFile(), 'text/calendar')) toast('Open the file to add it to your calendar'); break;
+        case 'export-backup': exportBackup(); break;
+        case 'persist':
+          if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(ok => toast(ok ? 'The browser will keep this data unless you clear it yourself.' : 'The browser declined. Keep exporting backups.', ok ? '' : 'bad'));
+          else toast('Not supported here. Keep exporting backups.', 'bad');
+          break;
+        case 'import-cancel': pendingImport = null; render(); break;
+        case 'import-merge': {const r = mergeImport(normalize(pendingImport.data)); pendingImport = null; if (save()) {toast(`Merged: ${r.added} added, ${r.updated} updated`); render();} break;}
+        case 'import-replace': {
+          lsSet(KEY + '.beforeRestore.' + Date.now(), JSON.stringify(db));
+          db = normalize(pendingImport.data); pendingImport = null; applyTheme();
+          if (save()) {toast('Backup restored. Previous data saved aside.'); render();}
+          break;
+        }
+      }
+    });
+    document.addEventListener('submit', e => {if (e.target.id === 'noteForm') {e.preventDefault(); saveNote(false);} });
+    document.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        if ($('#noteForm')) {e.preventDefault(); saveNote(false);}
+        else if (S && S.phase === 'written') {e.preventDefault(); submitWritten();}
+        else if (S && S.phase === 'qa' && !S.qa[S.qi].revealed) {e.preventDefault(); qaSubmit();}
+        return;
+      }
+      if (e.key === 'Enter' && e.target.matches('.item[data-act]')) e.target.click();
+      const typing = e.target.matches('input,textarea,select');
+      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'n' || e.key === 'N') && !(S && location.hash === '#revise')) {e.preventDefault(); go('#add');}
+    });
+    let draftTimer = null;
+    document.addEventListener('input', e => {
+      const t = e.target;
+      if (t.closest('#noteForm') && !$('#noteForm').dataset.id) {
+        clearTimeout(draftTimer); draftTimer = setTimeout(() => {const f = $('#noteForm'); if (f && !f.dataset.id) lsSet('recalldesk.notedraft', JSON.stringify({...readForm(), tags: $('#f-tags').value}));}, 300);
+      }
+      if (t.id === 'recall' && S) {S.recall = t.value; clearTimeout(draftTimer); draftTimer = setTimeout(() => lsSet('recalldesk.recalldraft', JSON.stringify({id: curNote().id, text: t.value})), 400);}
+      if (t.id === 'qa-ans' && S) S.qa[S.qi].ans = t.value;
+      if (t.dataset.res && S && S.res) S.res[t.dataset.res] = t.value;
+      if (t.id === 'res-score' && S && S.res) {
+        S.res.score = t.value;
+        $$('.scorebtn').forEach(b => b.classList.toggle('on', +b.dataset.v === +t.value && t.value !== ''));
+        const n = curNote(), p = $('#res-preview'), sc = +t.value;
+        if (t.value === '' || isNaN(sc) || sc < 0 || sc > 100) p.textContent = 'Pick a score to see when this comes back.';
+        else {
+          const r = computeNext({I: n.interval, overdue: Math.max(0, diffDays(today(), n.due)), score: sc, prevScores: n.history.map(h => h.score), lapses: n.lapses});
+          p.innerHTML = `Next revision in <b>${plural(r.next, 'day')}</b> (${parseD(addDays(today(), r.next)).toLocaleDateString(undefined, {weekday: 'short', day: 'numeric', month: 'short'})}). ${esc(r.rule)}`;
+        }
+      }
+      if (t.id === 'lib-q') {libState.q = t.value; fillLibrary();}
+    });
+    document.addEventListener('change', e => {
+      const t = e.target;
+      if (t.id === 'lib-subj') {libState.subj = t.value; fillLibrary();}
+      if (t.id === 'lib-st') {libState.st = t.value; fillLibrary();}
+      if (t.id === 't-show') {S.showTimer = t.checked; $('#t-wrap').hidden = !t.checked;}
+      if (t.id === 't-limit') {S.limit = +t.value;}
+      if (t.id === 'set-time' && t.value) {db.settings.remindTime = t.value; db.settings.lastNotified = ''; save(); toast('Reminder time saved'); render();}
+      if (t.id === 'set-limit') {const v = Math.max(5, Math.min(300, Math.round(+t.value) || 30)); db.settings.dailyLimit = v; save(); toast('Daily limit saved');}
+      if (t.id === 'import-file' && t.files[0]) {
+        const f = t.files[0], rd = new FileReader();
+        rd.onload = () => {
+          try {
+            const data = JSON.parse(rd.result);
+            if (!data || !Array.isArray(data.notes)) throw new Error('shape');
+            pendingImport = {data, when: data.settings && data.settings.lastBackup ? fmtD(data.settings.lastBackup) : f.name};
+            render();
+          } catch (err) {toast('That file is not a Recall Desk backup.', 'bad');}
+        };
+        rd.onerror = () => toast('Could not read that file.', 'bad');
+        rd.readAsText(f);
+      }
+    });
+    function submitWritten() {
+      const n = curNote();
+      S.recall = ($('#recall')?.value ?? S.recall);
+      S.duration = Math.round((Date.now() - S.start) / 1000);
+      S.ov = overlap(n.content, S.recall);
+      S.res = {score: '', source: 'self', forgotten: '', mistakes: '', correction: '', feedback: ''};
+      S.phase = 'result'; clearInterval(ticker); render(); window.scrollTo(0, 0);
+    }
+    function qaSubmit() {
+      S.qa[S.qi].ans = $('#qa-ans')?.value ?? S.qa[S.qi].ans;
+      S.qa[S.qi].revealed = true; render();
+    }
+    window.addEventListener('hashchange', () => {editingEval = null; render(); window.scrollTo(0, 0);});
+    window.addEventListener('storage', e => {if (e.key === KEY && !S) {load(); render();} });
+    document.addEventListener('visibilitychange', () => {if (!document.hidden) {checkReminder(); if (!S && !$('#noteForm') && !(location.hash.startsWith('#settings') && pendingImport)) render();} });
+
+    /* ============ boot ============ */
+    load(); applyTheme(); render();
+    setInterval(checkReminder, 30000); checkReminder();
+    let lastDay = today();
+    setInterval(() => {if (today() !== lastDay) {lastDay = today(); if (!S && !$('#noteForm')) render();} }, 60000);
+  </script>
+</body>
+
+</html>
