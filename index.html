@@ -5,6 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Recall Desk</title>
 <meta name="theme-color" content="#0E6B66">
+<script>
+/* In Gemini mode, lock the page down before anything else loads: no third-party scripts, and network calls only to Google's Gemini API. */
+(function () {
+  var p = null; try { p = localStorage.getItem('recalldesk.provider'); } catch (e) {}
+  if (p !== 'gemini') return;
+  var m = document.createElement('meta');
+  m.httpEquiv = 'Content-Security-Policy';
+  m.content = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://generativelanguage.googleapis.com; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  document.head.appendChild(m);
+})();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap">
@@ -288,13 +299,50 @@ function normalize(d) {
   const f = freshDB();
   d.settings = Object.assign(f.settings, d.settings || {});
   d.notes = Array.isArray(d.notes) ? d.notes : [];
+  // Clean everything that ends up in HTML or arithmetic, so a tampered backup can't inject markup.
+  const ID = /^[a-z0-9]{4,40}$/i, DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const num = (v, def, lo = -Infinity, hi = Infinity) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : def; };
+  const str = v => typeof v === 'string' ? v : (v == null ? '' : String(v));
+  const iso = v => { const x = new Date(v); return isNaN(x) ? new Date().toISOString() : x.toISOString(); };
+  const st = d.settings;
+  if (!['system', 'light', 'dark'].includes(st.theme)) st.theme = 'system';
+  if (!/^\d{2}:\d{2}$/.test(st.remindTime)) st.remindTime = '19:00';
+  st.dailyLimit = Math.round(num(st.dailyLimit, 30, 5, 300));
+  if (!['puter', 'gemini'].includes(st.aiProvider)) st.aiProvider = 'puter';
+  if (!['short', 'full'].includes(st.aiFeedback)) st.aiFeedback = 'short';
+  ['aiModel', 'geminiModel', 'lastSubject', 'lastType', 'lastNotified', 'lastBackup'].forEach(k => { st[k] = str(st[k]); });
+  if (!st.aiModel) st.aiModel = 'gpt-5.4-nano';
+  if (!st.geminiModel) st.geminiModel = 'gemini-3.5-flash-lite';
+  st.ai = !!st.ai; st.notify = !!st.notify;
+  d.notes = d.notes.filter(n => n && typeof n === 'object');
+  const seen = new Set();
   d.notes.forEach(n => {
-    n.history = Array.isArray(n.history) ? n.history : [];
-    n.tags = Array.isArray(n.tags) ? n.tags : [];
-    n.questions = n.questions || '';
-    if (!n.interval) n.interval = 1;
-    n.lapses = n.lapses || 0;
-    if (!n.due) n.due = today();
+    if (!ID.test(str(n.id)) || seen.has(n.id)) n.id = uid();
+    seen.add(n.id);
+    n.type = ['topic', 'vocab', 'rule'].includes(n.type) ? n.type : 'topic';
+    n.subject = str(n.subject); n.title = str(n.title); n.content = str(n.content); n.questions = str(n.questions);
+    n.fields = n.fields && typeof n.fields === 'object' ? Object.fromEntries(Object.entries(n.fields).map(([k, v]) => [k, str(v)])) : null;
+    n.tags = Array.isArray(n.tags) ? n.tags.map(str) : [];
+    n.interval = Math.round(num(n.interval, 1, 1, 3650));
+    n.lapses = Math.round(num(n.lapses, 0, 0, 9999));
+    if (!DATE.test(str(n.due))) n.due = today();
+    n.createdAt = iso(n.createdAt); n.updatedAt = n.updatedAt ? iso(n.updatedAt) : n.createdAt;
+    n.deletedAt = n.deletedAt ? iso(n.deletedAt) : null;
+    n.history = (Array.isArray(n.history) ? n.history : []).filter(h => h && typeof h === 'object').map(h => {
+      if (!ID.test(str(h.id))) h.id = uid();
+      h.at = iso(h.at);
+      h.mode = h.mode === 'questions' ? 'questions' : 'written';
+      h.scoreSource = h.scoreSource === 'ai' ? 'ai' : 'self';
+      h.score = Math.round(num(h.score, 0, 0, 100));
+      h.approx = h.approx == null ? null : Math.round(num(h.approx, 0, 0, 100));
+      h.durationSec = h.durationSec == null ? null : Math.round(num(h.durationSec, 0, 0, 864000));
+      ['prevInterval', 'nextInterval'].forEach(k => { h[k] = Math.round(num(h[k], 1, 1, 3650)); });
+      h.prevLapses = Math.round(num(h.prevLapses, 0, 0, 9999)); h.overdue = Math.round(num(h.overdue, 0, 0, 36500));
+      if (!DATE.test(str(h.nextDue))) h.nextDue = n.due;
+      ['recall', 'forgotten', 'mistakes', 'correction', 'feedback', 'rule'].forEach(k => { h[k] = str(h[k]); });
+      h.qa = Array.isArray(h.qa) ? h.qa.map(x => ({ q: str(x && x.q), a: str(x && x.a), ans: str(x && x.ans), ref: str(x && x.ref), mark: ['g', 'p', 'm'].includes(x && x.mark) ? x.mark : 'm' })) : null;
+      return h;
+    });
   });
   return d;
 }
@@ -588,6 +636,7 @@ const PUTER_SRC = 'https://js.puter.com/v2/';
 const AI_MODELS = ['gpt-5.4-nano', 'gemini-3.5-flash-lite', 'gpt-6-luna', 'claude-sonnet-5'];
 let puterLoading = null;
 function loadPuter() {
+  if (useGemini()) return Promise.reject(new Error('Puter is off while Gemini is selected'));
   if (window.puter) return Promise.resolve(window.puter);
   if (puterLoading) return puterLoading;
   puterLoading = new Promise((res, rej) => {
@@ -726,7 +775,7 @@ function applyTheme() {
 const chip = n => `<span class="chip st st-${status(n)}">${STATUS_LABEL[status(n)]}</span>`;
 function itemRow(n, act = 'open-note') {
   const ls = lastScore(n);
-  return `<div class="item" data-act="${act}" data-id="${n.id}" role="button" tabindex="0">
+  return `<div class="item" data-act="${act}" data-id="${esc(n.id)}" role="button" tabindex="0">
     <div class="grow">
       <div class="t">${esc(n.title)}${n.type === 'vocab' && n.fields ? ` <span class="gloss">– ${esc(n.fields.meaning)}</span>` : ''}</div>
       <div class="meta"><span class="chip subj">${esc(n.subject)}</span>${isCard(n) ? `<span class="type-mark">${n.type === 'vocab' ? 'vocab' : 'rule'}</span>` : ''}${chip(n)}<span>${plural(n.history.length, 'revision')}</span>${n.lapses ? `<span>forgotten ${n.lapses}×</span>` : ''}</div>
@@ -858,7 +907,7 @@ function viewEdit(id) {
   const focusFirst = !n;
   const af = (type, cond = true) => focusFirst && t === type && cond ? 'data-autofocus' : '';
   return `<div class="row spread"><h1>${n ? 'Edit note' : 'New note'}</h1>${n ? `<span class="small muted">Created ${fmtDT(n.createdAt)}</span>` : '<span class="small muted">First recall: tomorrow</span>'}</div>
-  <form class="card stack" id="noteForm" data-id="${n ? n.id : ''}" data-type="${t}" autocomplete="off" novalidate>
+  <form class="card stack" id="noteForm" data-id="${n ? esc(n.id) : ''}" data-type="${t}" autocomplete="off" novalidate>
     <div class="seg tabs" role="group" aria-label="Note type">${NOTE_TYPES.map(([k, l]) => `<button type="button" class="${t === k ? 'on' : ''}" data-act="note-type" data-v="${k}">${l}</button>`).join('')}</div>
 
     <div class="stack" data-group="topic" ${t === 'topic' ? '' : 'hidden'}>
@@ -996,12 +1045,12 @@ function viewNote(id) {
   </div>
   <div class="card stack">
     <div class="row spread"><div><div class="label">Next revision</div><b>${fmtD(n.due)}</b> <span class="muted small">· interval ${plural(n.interval, 'day')}</span></div>
-      <div class="row"><button class="btn primary" data-act="practise" data-id="${n.id}">Revise now</button><a class="btn" href="#edit-${n.id}">Edit</a></div></div>
+      <div class="row"><button class="btn primary" data-act="practise" data-id="${esc(n.id)}">Revise now</button><a class="btn" href="#edit-${esc(n.id)}">Edit</a></div></div>
     ${ladderHTML(n)}
     <div class="row small">
       <span class="muted">Add an extra revision on</span>
       <input type="date" id="extra-date" value="${today()}" min="${today()}" style="width:auto">
-      <button class="btn sm" data-act="schedule-extra" data-id="${n.id}">Schedule</button>
+      <button class="btn sm" data-act="schedule-extra" data-id="${esc(n.id)}">Schedule</button>
     </div>
   </div>
   <div class="card stack"><div class="row spread"><h3>${n.type === 'vocab' ? 'Vocab card' : n.type === 'rule' ? 'Grammar rule' : 'Notes'}</h3><span class="small muted">${qf.kind === 'manual' ? plural(qf.qs.length, 'own question') : qf.kind === 'card' ? 'free card questions' : qf.kind === 'auto' ? plural(qf.qs.length, 'basic auto question') : 'no questions'}</span></div>
@@ -1011,7 +1060,7 @@ function viewNote(id) {
   <div class="card"><div class="row spread" style="margin-bottom:6px"><h3>Revision history</h3><span class="small muted">${plural(n.history.length, 'attempt')}</span></div>
     ${hist.length ? hist.map((h, i) => histHTML(n, h, n.history.length - i, i === 0)).join('') : '<p class="muted small">No revisions yet. The first recall is on ' + fmtD(n.due) + '.</p>'}
   </div>
-  <div class="row"><button class="btn danger" data-act="delete-note" data-id="${n.id}" data-confirm="Move to Trash?">Delete note</button><span class="small muted">Deleted notes go to the Trash in Settings and can be restored.</span></div>`;
+  <div class="row"><button class="btn danger" data-act="delete-note" data-id="${esc(n.id)}" data-confirm="Move to Trash?">Delete note</button><span class="small muted">Deleted notes go to the Trash in Settings and can be restored.</span></div>`;
 }
 function histHTML(n, h, no, isLatest) {
   if (editingEval && editingEval.note === n.id && editingEval.att === h.id) return evalEditHTML(n, h, no);
@@ -1023,8 +1072,8 @@ function histHTML(n, h, no, isLatest) {
       <div class="muted">Interval ${h.prevInterval}d → <b>${h.nextInterval}d</b> (next ${parseD(h.nextDue).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}). ${esc(h.rule || '')}</div>
       <div class="label">Recalled answer</div><div class="prewrap">${esc(recallText(h))}</div>
       ${extras.map(([k, v]) => `<div class="label">${k}</div><div class="prewrap">${esc(v)}</div>`).join('')}
-      <div class="row">${isLatest ? `<button class="btn sm" data-act="edit-eval" data-id="${n.id}" data-att="${h.id}">Add / edit AI evaluation</button>` : ''}
-        <button class="btn sm ghost" data-act="copy-hist-prompt" data-id="${n.id}" data-att="${h.id}">Copy AI prompt</button></div>
+      <div class="row">${isLatest ? `<button class="btn sm" data-act="edit-eval" data-id="${esc(n.id)}" data-att="${esc(h.id)}">Add / edit AI evaluation</button>` : ''}
+        <button class="btn sm ghost" data-act="copy-hist-prompt" data-id="${esc(n.id)}" data-att="${esc(h.id)}">Copy AI prompt</button></div>
     </div></details></div>`;
 }
 function evalEditHTML(n, h, no) {
@@ -1038,7 +1087,7 @@ function evalEditHTML(n, h, no) {
     <label class="field"><span>Mistakes</span><textarea id="ev-mistakes" rows="3">${esc(h.mistakes)}</textarea></label>
     <label class="field"><span>Correction / relearning summary</span><textarea id="ev-correction" rows="4">${esc(h.correction)}</textarea></label>
     <label class="field"><span>Feedback (optional)</span><textarea id="ev-feedback" rows="2">${esc(h.feedback)}</textarea></label>
-    <div class="row"><button class="btn primary" data-act="save-eval" data-id="${n.id}" data-att="${h.id}">Save evaluation</button><button class="btn ghost" data-act="cancel-eval">Cancel</button></div>
+    <div class="row"><button class="btn primary" data-act="save-eval" data-id="${esc(n.id)}" data-att="${esc(h.id)}">Save evaluation</button><button class="btn ghost" data-act="cancel-eval">Cancel</button></div>
   </div>`;
 }
 
@@ -1201,7 +1250,7 @@ function viewSessionEnd() {
     <div class="label">Session finished</div><h1>${d.length ? `${plural(d.length, 'note')} revised` : 'No attempts saved'}</h1>
     ${avg != null ? `<p class="muted">Average score ${avg}. Each note has been rescheduled from its score.</p>` : ''}
     ${d.length ? `<div class="tablewrap"><table><thead><tr><th>Topic</th><th style="text-align:right">Score</th><th>Next</th></tr></thead><tbody>
-      ${d.map(x => `<tr><td><a href="#note-${x.id}">${esc(x.title)}</a></td><td class="n">${x.score}</td><td>${fmtD(x.nextDue)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${d.map(x => `<tr><td><a href="#note-${esc(x.id)}">${esc(x.title)}</a></td><td class="n">${x.score}</td><td>${fmtD(x.nextDue)}</td></tr>`).join('')}</tbody></table></div>` : ''}
     <div class="row"><button class="btn primary" data-act="finish">Back to Today</button>${queue().all.length ? `<button class="btn" data-act="start">Continue with ${queue().all.length} remaining</button>` : ''}</div>
   </div>`;
 }
@@ -1286,7 +1335,7 @@ function viewStats() {
   </div>
   <div class="card stack"><h3>Most often forgotten</h3>
     ${forget.length ? `<div class="tablewrap"><table><thead><tr><th>Topic</th><th>Subject</th><th style="text-align:right">Forgot</th><th style="text-align:right">Avg</th></tr></thead><tbody>
-      ${forget.map(x => `<tr><td><a href="#note-${x.n.id}">${esc(x.n.title)}</a></td><td>${esc(x.n.subject)}</td><td class="n">${x.n.history.filter(h => h.score < 50).length}/${x.n.history.length}</td><td class="n">${x.avg}</td></tr>`).join('')}</tbody></table></div>`
+      ${forget.map(x => `<tr><td><a href="#note-${esc(x.n.id)}">${esc(x.n.title)}</a></td><td>${esc(x.n.subject)}</td><td class="n">${x.n.history.filter(h => h.score < 50).length}/${x.n.history.length}</td><td class="n">${x.avg}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="muted small">Nothing stands out yet. Notes appear here after a score below 50, or an average below 75.</p>'}
   </div>
   <div class="card stack"><h3>Subjects needing revision</h3><p class="small muted">Sorted by average latest score, weakest first.</p>
@@ -1317,11 +1366,12 @@ function viewSettings() {
     <div class="row"><button class="btn" data-act="dl-ics">Download daily calendar reminder (.ics)</button><span class="small muted">Repeats every day at ${esc(s.remindTime)} with an alert.</span></div>
   </div>
   <div class="card stack"><div class="row spread"><h3>AI assistant <span class="ai-mark">AI</span></h3><span class="small muted">optional</span></div>
+    <p class="small muted">Switching service reloads the app. Puter and a Gemini key are never active together: choosing Puter deletes the saved key, because Puter's script runs inside this page. In Gemini mode no outside scripts load, and the app can only talk to Google's Gemini API.</p>
     <p class="small muted">Adds an <b>AI questions</b> mode during revision and an <b>Evaluate with AI</b> button on the results screen. When you press an AI button, that note's text and your recall are sent to the AI service. Everything else stays on this device and works offline, and the manual export always works.</p>
     ${s.ai ? `
       <div class="row">
         <div class="field"><span>Service</span><div class="seg" role="group" aria-label="AI service">
-          <button class="${!useGemini() ? 'on' : ''}" data-act="ai-provider" data-v="puter">Puter (no key)</button><button class="${useGemini() ? 'on' : ''}" data-act="ai-provider" data-v="gemini">Gemini (your key)</button></div></div>
+          <button class="${!useGemini() ? 'on' : ''}" data-act="ai-provider" data-v="puter" ${useGemini() && getGeminiKey() ? 'data-confirm="Removes Gemini key. Tap again"' : ''}>Puter (no key)</button><button class="${useGemini() ? 'on' : ''}" data-act="ai-provider" data-v="gemini">Gemini (your key)</button></div></div>
         <div class="field"><span>AI feedback</span><div class="seg" role="group" aria-label="AI feedback length">
           <button class="${s.aiFeedback !== 'full' ? 'on' : ''}" data-act="ai-fb" data-v="short">Short</button><button class="${s.aiFeedback === 'full' ? 'on' : ''}" data-act="ai-fb" data-v="full">Full</button></div></div>
       </div>
@@ -1332,7 +1382,7 @@ function viewSettings() {
         <datalist id="gModelList">${GEMINI_MODELS.map(m => `<option value="${m}">`).join('')}</datalist>
       </div>
       <div class="row"><button class="btn" data-act="gemini-test">Test connection</button><span class="small muted">${getGeminiKey() ? 'Key saved on this device' : 'No key yet'}</span></div>
-      <div class="notice info small">Get a free key at <b>aistudio.google.com</b> → Get API key, and paste it here. The key is stored only in this browser: it is never put in backups or in the site's code on GitHub. Free limits are per model and change over time. Flash-Lite models have the most room (recently about 500 requests a day), while the newest Flash models can be as low as 20 a day. Your current limits show in AI Studio. On the free tier, Google may use what you send to improve its products. If the model ID stops working, copy the current Flash-Lite ID from AI Studio's model list.</div>`
+      <div class="notice info small">Get a free key at <b>aistudio.google.com</b> → Get API key, and paste it here. Use a project with <b>no billing attached</b>, so a leaked key could only use up free quota, never cost money. If you think the key leaked, delete it in AI Studio and make a new one. The key is stored only in this browser: it is never put in backups or in the site's code on GitHub. Free limits are per model and change over time. Flash-Lite models have the most room (recently about 500 requests a day), while the newest Flash models can be as low as 20 a day. Your current limits show in AI Studio. On the free tier, Google may use what you send to improve its products. If the model ID stops working, copy the current Flash-Lite ID from AI Studio's model list.</div>`
       : `
       <div class="row">
         <label class="field" style="flex:1 1 220px"><span>Puter model</span><input type="text" id="set-model" list="modelList" value="${esc(s.aiModel)}"></label>
@@ -1359,7 +1409,7 @@ function viewSettings() {
   </div>
   <div class="card stack"><h3>Trash <span class="small muted">(${trash.length})</span></h3>
     ${trash.length ? `<div class="list">${trash.map(n => `<div class="item" style="cursor:default"><div class="grow"><div class="t">${esc(n.title)}</div><div class="meta">${esc(n.subject)} · deleted ${fmtDT(n.deletedAt)} · ${plural(n.history.length, 'revision')}</div></div>
-      <button class="btn sm" data-act="restore-note" data-id="${n.id}">Restore</button><button class="btn sm danger" data-act="purge-note" data-id="${n.id}" data-confirm="Delete forever?">Delete forever</button></div>`).join('')}</div>`
+      <button class="btn sm" data-act="restore-note" data-id="${esc(n.id)}">Restore</button><button class="btn sm danger" data-act="purge-note" data-id="${esc(n.id)}" data-confirm="Delete forever?">Delete forever</button></div>`).join('')}</div>`
       : '<p class="small muted">Deleted notes wait here until you remove them for good.</p>'}
   </div>
   <p class="small muted">Recall Desk works offline. No account, no server, no AI API.</p>`;
@@ -1518,7 +1568,14 @@ document.addEventListener('click', e => {
       break;
     }
     case 'ai-on': db.settings.ai = true; save(); if (!useGemini()) loadPuter().catch(() => {}); render(); break;
-    case 'ai-provider': db.settings.aiProvider = v; save(); if (v === 'puter') loadPuter().catch(() => {}); render(); break;
+    case 'ai-provider': {
+      if (v === db.settings.aiProvider) break;
+      // Puter's script could read anything stored by this page, so the Gemini key is removed before Puter is allowed in.
+      if (v === 'puter') lsDel(GKEY);
+      db.settings.aiProvider = v;
+      if (save()) { lsSet('recalldesk.provider', v); location.reload(); } // reload so Puter is fully unloaded and the Gemini lockdown applies
+      break;
+    }
     case 'gemini-test': {
       const k = $('#set-gkey'); if (k && k.value.trim() !== getGeminiKey()) lsSet(GKEY, k.value.trim());
       aiBusy(el, 'Testing…', async () => { await geminiText('Reply with this JSON only: {"ok": true}'); toast(`Gemini works with ${db.settings.geminiModel}`); render(); });
@@ -1583,8 +1640,11 @@ document.addEventListener('click', e => {
     case 'import-merge': { const r = mergeImport(normalize(pendingImport.data)); pendingImport = null; if (save()) { toast(`Merged: ${r.added} added, ${r.updated} updated`); render(); } break; }
     case 'import-replace': {
       lsSet(KEY + '.beforeRestore.' + Date.now(), JSON.stringify(db));
-      db = normalize(pendingImport.data); pendingImport = null; applyTheme();
-      if (save()) { toast('Backup restored. Previous data saved aside.'); render(); }
+      const keepProvider = db.settings.aiProvider, keepGeminiModel = db.settings.geminiModel; // per-device settings
+      db = normalize(pendingImport.data); pendingImport = null;
+      db.settings.aiProvider = keepProvider; db.settings.geminiModel = keepGeminiModel;
+      applyTheme();
+      if (save()) { lsSet('recalldesk.provider', db.settings.aiProvider); toast('Backup restored. Previous data saved aside.'); setTimeout(() => location.reload(), 900); }
       break;
     }
   }
@@ -1662,7 +1722,11 @@ window.addEventListener('storage', e => { if (e.key === KEY && !S) { load(); ren
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkReminder(); if (!S && !$('#noteForm') && !(location.hash.startsWith('#settings') && pendingImport)) render(); } });
 
 /* ============ boot ============ */
-load(); applyTheme(); render();
+load();
+if (db.settings.aiProvider !== 'gemini') lsDel(GKEY); // safety net: a Gemini key never sits next to Puter
+applyTheme();
+if (lsGet('recalldesk.provider') !== db.settings.aiProvider) lsSet('recalldesk.provider', db.settings.aiProvider); // lockdown follows from next load
+render();
 if (db.settings.ai && !useGemini() && navigator.onLine) loadPuter().catch(() => {}); // preload so sign-in popups open straight from the click
 setInterval(checkReminder, 30000); checkReminder();
 let lastDay = today();
