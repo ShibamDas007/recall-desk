@@ -161,6 +161,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .ai-mark{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.06em;color:var(--accent);border:1px solid currentColor;border-radius:4px;padding:0 5px;vertical-align:middle}
 .ai-box{border:1px dashed var(--accent);border-radius:var(--r);padding:16px;background:var(--surface)}
 .ai-box ul{margin:4px 0 0;padding-left:20px}
+.vw{font-family:var(--f-display);font-size:1.5rem;font-weight:700;letter-spacing:-.01em}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:baseline}
+.ex{font-style:italic}
+.wrong{color:var(--bad)} .right{color:var(--good)}
+.item .gloss{font-weight:400;color:var(--muted)}
+.type-mark{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .mode{text-align:left;padding:18px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:border-color .15s,transform .15s}
 .mode:hover{border-color:var(--accent);transform:translateY(-1px)}
 .mode:disabled{opacity:.55;cursor:not-allowed;transform:none}
@@ -269,7 +275,7 @@ const fmtDur = s => s == null ? '—' : `${Math.floor(s / 60)}:${pad(s % 60)}`;
 /* ============ storage ============ */
 function freshDB() {
   return { version: 1, notes: [], createdAt: new Date().toISOString(),
-    settings: { theme: 'system', remindTime: '19:00', notify: false, dailyLimit: 30, lastNotified: '', lastBackup: '', lastSubject: '', ai: false, aiModel: 'gpt-5.4-nano' } };
+    settings: { theme: 'system', remindTime: '19:00', notify: false, dailyLimit: 30, lastNotified: '', lastBackup: '', lastSubject: '', ai: false, aiModel: 'gpt-5.4-nano', aiFeedback: 'short' } };
 }
 let db, storageOK = true, loadWarning = '';
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { storageOK = false; return null; } }
@@ -424,9 +430,62 @@ function autoQs(content) {
   }
   return qs;
 }
+/* ---- card note types: vocab & grammar rule ---- */
+const NOTE_TYPES = [['topic', 'Topic'], ['vocab', 'Vocab'], ['rule', 'Grammar rule']];
+const isCard = n => n.type === 'vocab' || n.type === 'rule';
+function cardContent(type, f) {
+  if (type === 'vocab') return [`${f.word} – ${f.meaning}`, f.synonyms && `Synonyms: ${f.synonyms}`, f.antonyms && `Antonyms: ${f.antonyms}`, f.example && `E.g. ${f.example}`, f.extra].filter(Boolean).join('\n');
+  if (type === 'rule') return [f.rule, f.wrong && `✗ ${f.wrong}`, f.correct && `✓ ${f.correct}`, f.exception && `Exception: ${f.exception}`].filter(Boolean).join('\n');
+  return '';
+}
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function blankWord(sentence, word) {
+  const w = (word || '').trim(); if (!w || !sentence) return null;
+  const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = /\s/.test(w) ? new RegExp(escRe(w), 'i')
+    : new RegExp('(?<!\\p{L})' + escRe(w.length > 4 ? w.slice(0, w.length - 2) : w) + '\\p{L}*', 'iu');
+  return re.test(sentence) ? sentence.replace(re, '_____') : null;
+}
+function fieldQs(n) {
+  const f = n.fields || {};
+  if (n.type === 'vocab') {
+    // questions that hide the word come first, so later ones don't give it away
+    const mw = { q: `Which word means: "${f.meaning}"?`, a: f.word };
+    const bl = blankWord(f.example, f.word);
+    const hidden = shuffle([mw, ...(bl ? [{ q: `Fill the blank: ${bl}`, a: f.word, ref: f.example }] : [])])[0];
+    const shown = [];
+    if (hidden !== mw) shown.push({ q: `What does "${f.word}" mean?`, a: f.meaning });
+    if (f.synonyms) shown.push({ q: `Give a synonym of "${f.word}".`, a: f.synonyms });
+    if (f.antonyms) shown.push({ q: `Give an antonym of "${f.word}".`, a: f.antonyms });
+    return [hidden, ...shuffle(shown).slice(0, 1)];
+  }
+  if (n.type === 'rule') {
+    const qs = [];
+    if (f.wrong) qs.push({ q: `Correct this sentence:\n${f.wrong}`, a: f.correct || '(no corrected sentence saved)' });
+    qs.push({ q: `State the rule: ${n.title}`, a: f.rule });
+    if (f.exception) qs.push({ q: `What is the exception to "${n.title}"?`, a: f.exception });
+    return qs;
+  }
+  return [];
+}
+function cardHTML(n) {
+  const f = n.fields || {};
+  if (n.type === 'vocab') return `<div class="vcard stack" style="gap:8px">
+    <div><span class="vw">${esc(f.word)}</span> <span class="muted">– ${esc(f.meaning)}</span></div>
+    ${f.synonyms || f.antonyms ? `<div class="kv">${f.synonyms ? `<span class="label">Synonyms</span><span>${esc(f.synonyms)}</span>` : ''}${f.antonyms ? `<span class="label">Antonyms</span><span>${esc(f.antonyms)}</span>` : ''}</div>` : ''}
+    ${f.example ? `<div class="ex">E.g. ${esc(f.example)}</div>` : ''}
+    ${f.extra ? `<div class="prewrap small muted">${esc(f.extra)}</div>` : ''}</div>`;
+  if (n.type === 'rule') return `<div class="stack" style="gap:8px">
+    <div class="prewrap">${esc(f.rule)}</div>
+    ${f.wrong ? `<div class="wrong">✗ ${esc(f.wrong)}</div>` : ''}${f.correct ? `<div class="right">✓ ${esc(f.correct)}</div>` : ''}
+    ${f.exception ? `<div class="small"><span class="label">Exception</span> ${esc(f.exception)}</div>` : ''}</div>`;
+  return `<pre>${esc(n.content)}</pre>`;
+}
+
 function questionsFor(n) {
   const manual = parseQs(n.questions);
   if (manual.length) return { kind: 'manual', qs: manual };
+  if (isCard(n)) return { kind: 'card', qs: fieldQs(n) };
   const auto = autoQs(n.content);
   return { kind: auto.length ? 'auto' : 'none', qs: auto };
 }
@@ -577,10 +636,12 @@ async function aiBusy(el, label, fn) {
   finally { if (el.isConnected) { el.disabled = false; el.innerHTML = orig; } }
 }
 async function aiQuestions(n) {
-  const count = Math.max(3, Math.min(8, Math.ceil(n.content.length / 250)));
+  const max = Math.max(1, Math.min(6, Math.ceil(n.content.length / 200)));
   const out = await aiJSON(`You write active-recall questions for a student revising their own notes for Indian government competitive exams.
-Use ONLY information found in the notes below. Write ${count} questions that test important facts, concepts, connections and understanding.
-Make the student recall from memory: no multiple choice, no yes/no questions, no hints that give the answer away. Mix direct fact questions with a few "why/how/connect" questions.
+Use ONLY information found in the notes below. Write AT MOST ${max} question${max > 1 ? 's' : ''}, and only as many as the notes really need: a single word or a single rule needs just 1 or 2 questions. Never ask about the same fact twice.
+Test important facts, concepts, connections and understanding. For an English word, prefer asking for its meaning or for a sentence using it; for a grammar rule, prefer asking the student to correct a sentence that breaks the rule.
+Keep questions and answers short.
+Make the student recall from memory: no multiple choice, no yes/no questions, no hints that give the answer away. For longer topic notes, mix direct fact questions with a few "why/how/connect" questions.
 Each reference answer must be short and supported by the notes.
 
 Reply with ONLY a JSON object, no other text:
@@ -597,15 +658,21 @@ ${n.content}`);
 }
 async function aiEvaluate(n) {
   const base = promptText(n, recallText(curAtt()), n.history.length + 1, lastScore(n));
-  const ev = await aiJSON(base + `
+  const short = db.settings.aiFeedback !== 'full';
+  const ev = await aiJSON(base + (short ? `
+
+IMPORTANT: ignore the numbered list above and keep the reply very short to save tokens.
+Reply with ONLY a JSON object, no other text, in exactly this shape:
+{"score": 0-100, "forgotten": ["at most 3 items, each under 10 words"], "mistakes": ["at most 3 items, each under 10 words"], "tip": "one sentence, under 20 words"}
+Use empty lists when there is nothing to report.` : `
 
 Reply with ONLY a JSON object, no other text, in exactly this shape:
-{"score": 0-100, "remembered": ["..."], "forgotten": ["..."], "mistakes": ["..."], "breakdown": "short paragraph", "corrected": "concise corrected version of the topic", "interval_days": number, "interval_reason": "short"}`);
+{"score": 0-100, "remembered": ["..."], "forgotten": ["..."], "mistakes": ["..."], "breakdown": "short paragraph", "corrected": "concise corrected version of the topic", "interval_days": number, "interval_reason": "short"}`));
   const list = a => (Array.isArray(a) ? a : a ? [a] : []).map(String).filter(Boolean);
   const score = Math.max(0, Math.min(100, Math.round(+ev.score)));
   if (isNaN(score)) throw new Error('format');
   return { score, remembered: list(ev.remembered), forgotten: list(ev.forgotten), mistakes: list(ev.mistakes),
-    breakdown: String(ev.breakdown || ''), corrected: String(ev.corrected || ''), interval: +ev.interval_days || null, intervalReason: String(ev.interval_reason || '') };
+    breakdown: String(ev.breakdown || ev.tip || ''), corrected: String(ev.corrected || ''), interval: +ev.interval_days || null, intervalReason: String(ev.interval_reason || '') };
 }
 
 /* ============ UI utilities ============ */
@@ -622,8 +689,8 @@ function itemRow(n, act = 'open-note') {
   const ls = lastScore(n);
   return `<div class="item" data-act="${act}" data-id="${n.id}" role="button" tabindex="0">
     <div class="grow">
-      <div class="t">${esc(n.title)}</div>
-      <div class="meta"><span class="chip subj">${esc(n.subject)}</span>${chip(n)}<span>${plural(n.history.length, 'revision')}</span>${n.lapses ? `<span>forgotten ${n.lapses}×</span>` : ''}</div>
+      <div class="t">${esc(n.title)}${n.type === 'vocab' && n.fields ? ` <span class="gloss">– ${esc(n.fields.meaning)}</span>` : ''}</div>
+      <div class="meta"><span class="chip subj">${esc(n.subject)}</span>${isCard(n) ? `<span class="type-mark">${n.type === 'vocab' ? 'vocab' : 'rule'}</span>` : ''}${chip(n)}<span>${plural(n.history.length, 'revision')}</span>${n.lapses ? `<span>forgotten ${n.lapses}×</span>` : ''}</div>
     </div>
     <div class="r"><div class="num">${ls == null ? '—' : ls}</div><div>${fmtD(n.due)}</div></div>
   </div>`;
@@ -631,7 +698,7 @@ function itemRow(n, act = 'open-note') {
 
 /* ============ views ============ */
 let S = null;          // active revision session
-let libState = { q: '', subj: '', st: '' };
+let libState = { q: '', subj: '', st: '', type: '' };
 let editingEval = null;
 let pendingImport = null;
 
@@ -687,7 +754,7 @@ function viewToday() {
       <h2>Your desk is empty</h2>
       <p class="muted">After a study session, write what you learned in your own words. The first recall is scheduled for tomorrow, then about 3, 7, 14, 30 and 60 days apart, adjusted by how well you remember.</p>
       <div class="row" style="justify-content:center"><a class="btn primary lg" href="#add">Write your first note</a>
-      <button class="btn" data-act="load-examples">Load 3 example notes</button></div>
+      <button class="btn" data-act="load-examples">Load example notes</button></div>
       <p class="small muted">Example notes are tagged "example" and are due today, so you can try a full revision right away. Delete them any time.</p>
     </div>`;
   }
@@ -745,22 +812,53 @@ function viewToday() {
 function viewEdit(id) {
   const n = id ? getNote(id) : null;
   if (id && !n) return `<div class="card empty"><h2>Note not found</h2><a class="btn" href="#library">Back to library</a></div>`;
-  let d = n ? { subject: n.subject, title: n.title, content: n.content, tags: n.tags.join(', '), questions: n.questions } : null;
+  let d = n ? { type: n.type || 'topic', fields: n.fields || {}, subject: n.subject, title: n.title, content: isCard(n) ? '' : n.content, tags: n.tags.join(', '), questions: n.questions } : null;
   if (!n) { try { d = JSON.parse(lsGet('recalldesk.notedraft') || 'null'); } catch (e) { d = null; } }
-  d = d || { subject: db.settings.lastSubject || '', title: '', content: '', tags: '', questions: '' };
+  d = Object.assign({ type: db.settings.lastType || 'topic', fields: {}, subject: db.settings.lastSubject || '', title: '', content: '', tags: '', questions: '' }, d || {});
+  const t = d.type, f = d.fields || {}, fv = k => esc(f[k] || '');
+  const focusFirst = !n && d.subject;
+  const af = (type, cond = true) => focusFirst && t === type && cond ? 'data-autofocus' : '';
   return `<div class="row spread"><h1>${n ? 'Edit note' : 'New note'}</h1>${n ? `<span class="small muted">Created ${fmtDT(n.createdAt)}</span>` : '<span class="small muted">First recall: tomorrow</span>'}</div>
-  <form class="card stack" id="noteForm" data-id="${n ? n.id : ''}" autocomplete="off">
+  <form class="card stack" id="noteForm" data-id="${n ? n.id : ''}" data-type="${t}" autocomplete="off" novalidate>
+    <div class="seg" role="group" aria-label="Note type" style="align-self:flex-start">${NOTE_TYPES.map(([k, l]) => `<button type="button" class="${t === k ? 'on' : ''}" data-act="note-type" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="grid2">
-      <label class="field"><span>Subject</span><input type="text" id="f-subject" list="subjList" required value="${esc(d.subject)}" placeholder="e.g. Polity" ${n || d.subject ? '' : 'data-autofocus'}></label>
-      <label class="field"><span>Tags <small>(optional, comma separated)</small></span><input type="text" id="f-tags" value="${esc(d.tags)}" placeholder="e.g. articles, PYQ"></label>
+      <label class="field"><span>Subject</span><input type="text" id="f-subject" list="subjList" value="${esc(d.subject)}" placeholder="e.g. English" ${n || d.subject ? '' : 'data-autofocus'}></label>
+      <label class="field"><span>Tags <small>(optional, comma separated)</small></span><input type="text" id="f-tags" value="${esc(d.tags)}" placeholder="e.g. Aman Sir Lec-3, PYQ"></label>
     </div>
     <datalist id="subjList">${subjects().map(s => `<option value="${esc(s)}">`).join('')}</datalist>
-    <label class="field"><span>Topic / title</span><input type="text" id="f-title" required value="${esc(d.title)}" placeholder="e.g. Fundamental Rights: Articles 12–35" ${!n && d.subject && !d.title ? 'data-autofocus' : ''}></label>
-    <label class="field"><span>What you learned, in your own words</span><textarea id="f-content" rows="12" required placeholder="One idea per line works well. Lines like  Article 21 : Right to life and personal liberty  also become questions automatically.">${esc(d.content)}</textarea></label>
-    <details ${d.questions ? 'open' : ''}><summary>Questions for question-based recall <span class="small muted">(optional)</span></summary>
+
+    <div class="stack" data-group="topic" ${t === 'topic' ? '' : 'hidden'}>
+      <label class="field"><span>Topic / title</span><input type="text" id="f-title" value="${t === 'topic' ? esc(d.title) : ''}" placeholder="e.g. Fundamental Rights: Articles 12–35" ${af('topic')}></label>
+      <label class="field"><span>What you learned, in your own words</span><textarea id="f-content" rows="12" placeholder="One idea per line works well. Lines like  Article 21 : Right to life and personal liberty  also become questions automatically.">${esc(d.content)}</textarea></label>
+    </div>
+
+    <div class="stack" data-group="vocab" ${t === 'vocab' ? '' : 'hidden'}>
+      <div class="grid2">
+        <label class="field"><span>Word or phrase</span><input type="text" id="v-word" value="${fv('word')}" placeholder="e.g. Ephemeral" ${af('vocab')}></label>
+        <label class="field"><span>Meaning</span><input type="text" id="v-meaning" value="${fv('meaning')}" placeholder="e.g. lasting a very short time (kshanik)"></label>
+      </div>
+      <div class="grid2">
+        <label class="field"><span>Synonyms <small>(optional)</small></span><input type="text" id="v-syn" value="${fv('synonyms')}" placeholder="transient, fleeting"></label>
+        <label class="field"><span>Antonyms <small>(optional)</small></span><input type="text" id="v-ant" value="${fv('antonyms')}" placeholder="permanent, lasting"></label>
+      </div>
+      <label class="field"><span>Example sentence <small>(optional, used for fill-the-blank)</small></span><input type="text" id="v-ex" value="${fv('example')}" placeholder="Fame on social media is often ephemeral."></label>
+      <label class="field"><span>Extra <small>(optional: mnemonic, usage note, PYQ source)</small></span><textarea id="v-extra" rows="2">${fv('extra')}</textarea></label>
+    </div>
+
+    <div class="stack" data-group="rule" ${t === 'rule' ? '' : 'hidden'}>
+      <label class="field"><span>Rule name</span><input type="text" id="r-title" value="${t === 'rule' ? esc(d.title) : ''}" placeholder="e.g. Each / Every + singular verb" ${af('rule')}></label>
+      <label class="field"><span>The rule, in your own words</span><textarea id="r-rule" rows="3" placeholder="Subjects starting with each, every, either or neither take a singular verb and a singular pronoun.">${fv('rule')}</textarea></label>
+      <div class="grid2">
+        <label class="field"><span>Wrong sentence ✗ <small>(optional)</small></span><input type="text" id="r-wrong" value="${fv('wrong')}" placeholder="Each of the boys have done their work."></label>
+        <label class="field"><span>Corrected sentence ✓ <small>(optional)</small></span><input type="text" id="r-correct" value="${fv('correct')}" placeholder="Each of the boys has done his work."></label>
+      </div>
+      <label class="field"><span>Exception <small>(optional)</small></span><input type="text" id="r-exc" value="${fv('exception')}"></label>
+    </div>
+
+    <details ${d.questions ? 'open' : ''}><summary>Your own questions <span class="small muted">(optional)</span></summary>
       <div class="stack" style="margin-top:10px">
-        <textarea id="f-questions" rows="6" placeholder="Q: Which article abolishes untouchability?&#10;A: Article 17&#10;&#10;Or one per line:  Writ against unlawful detention :: Habeas corpus">${esc(d.questions)}</textarea>
-        <p class="small muted">Without your own questions, the app makes basic fill-in-the-blank prompts from your note lines. Those are simple text rules, not AI.</p>
+        <textarea id="f-questions" rows="5" placeholder="Q: Which article abolishes untouchability?&#10;A: Article 17&#10;&#10;Or one per line:  Writ against unlawful detention :: Habeas corpus">${esc(d.questions)}</textarea>
+        <p class="small muted">Vocab and rule cards get free questions from their fields: meaning, word from meaning, fill-the-blank, synonyms, antonyms, fix-the-sentence. Topic notes get basic fill-in-the-blank prompts. All of this is simple text rules, not AI. Questions you write here replace them.</p>
       </div></details>
     <div class="row">
       <button class="btn primary" type="submit">Save note</button>
@@ -771,13 +869,31 @@ function viewEdit(id) {
   </form>`;
 }
 function readForm() {
-  const v = id => $('#' + id).value.trim();
-  return { subject: v('f-subject'), title: v('f-title'), content: $('#f-content').value.replace(/\s+$/, ''), tags: v('f-tags').split(',').map(s => s.trim()).filter(Boolean), questions: $('#f-questions').value.trim() };
+  const v = id => (($('#' + id) || {}).value || '').trim();
+  const type = $('#noteForm').dataset.type || 'topic';
+  const base = { type, subject: v('f-subject'), tags: v('f-tags').split(',').map(s => s.trim()).filter(Boolean), questions: v('f-questions') };
+  if (type === 'vocab') {
+    const fields = { word: v('v-word'), meaning: v('v-meaning'), synonyms: v('v-syn'), antonyms: v('v-ant'), example: v('v-ex'), extra: v('v-extra') };
+    return { ...base, fields, title: fields.word, content: cardContent(type, fields) };
+  }
+  if (type === 'rule') {
+    const fields = { rule: v('r-rule'), wrong: v('r-wrong'), correct: v('r-correct'), exception: v('r-exc') };
+    return { ...base, fields, title: v('r-title'), content: cardContent(type, fields) };
+  }
+  return { ...base, fields: null, title: v('f-title'), content: ($('#f-content').value || '').replace(/\s+$/, '') };
+}
+function noteDraftSoon() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => { const f = $('#noteForm'); if (f && !f.dataset.id) lsSet('recalldesk.notedraft', JSON.stringify({ ...readForm(), tags: $('#f-tags').value })); }, 300);
 }
 function saveNote(again) {
   const f = $('#noteForm'); if (!f) return;
   const d = readForm();
-  if (!d.subject || !d.title || !d.content.trim()) { toast('Subject, topic and notes are all needed.', 'bad'); return; }
+  const need = d.type === 'vocab' ? [d.fields.word, d.fields.meaning] : d.type === 'rule' ? [d.title, d.fields.rule] : [d.title, d.content.trim()];
+  if (!d.subject || need.some(x => !x)) {
+    toast(d.type === 'vocab' ? 'Subject, word and meaning are needed.' : d.type === 'rule' ? 'Subject, rule name and the rule are needed.' : 'Subject, topic and notes are all needed.', 'bad'); return;
+  }
+  db.settings.lastType = d.type;
   const id = f.dataset.id; const now = new Date().toISOString();
   let n;
   if (id) { n = getNote(id); Object.assign(n, d, { updatedAt: now }); }
@@ -802,6 +918,7 @@ function viewLibrary() {
     <div class="row">
       <input type="search" id="lib-q" class="grow" placeholder="Search topic, notes or tags" value="${esc(libState.q)}" style="flex:2 1 220px">
       <select id="lib-subj" style="flex:1 1 140px"><option value="">All subjects</option>${subs.map(s => `<option ${libState.subj === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+      <select id="lib-type" style="flex:1 1 120px"><option value="">All types</option>${NOTE_TYPES.map(([k, l]) => `<option value="${k}" ${libState.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <select id="lib-st" style="flex:1 1 140px"><option value="">Any status</option>${Object.entries(STATUS_LABEL).map(([k, l]) => `<option value="${k}" ${libState.st === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
     </div>
     <div id="lib-list" class="list"></div>
@@ -810,7 +927,7 @@ function viewLibrary() {
 function fillLibrary() {
   const box = $('#lib-list'); if (!box) return;
   const q = libState.q.toLowerCase();
-  const ns = live().filter(n => (!libState.subj || n.subject === libState.subj) && (!libState.st || status(n) === libState.st) &&
+  const ns = live().filter(n => (!libState.subj || n.subject === libState.subj) && (!libState.type || (n.type || 'topic') === libState.type) && (!libState.st || status(n) === libState.st) &&
     (!q || (n.title + ' ' + n.content + ' ' + n.tags.join(' ') + ' ' + n.subject).toLowerCase().includes(q)))
     .sort((a, b) => a.due.localeCompare(b.due));
   if (!live().length) { box.innerHTML = `<div class="empty"><p class="muted">No notes yet.</p><a class="btn primary" href="#add">Write your first note</a></div>`; return; }
@@ -848,8 +965,8 @@ function viewNote(id) {
       <button class="btn sm" data-act="schedule-extra" data-id="${n.id}">Schedule</button>
     </div>
   </div>
-  <div class="card stack"><div class="row spread"><h3>Notes</h3><span class="small muted">${qf.kind === 'manual' ? plural(qf.qs.length, 'own question') : qf.kind === 'auto' ? plural(qf.qs.length, 'basic auto question') : 'no questions'}</span></div>
-    <div class="prewrap">${esc(n.content)}</div>
+  <div class="card stack"><div class="row spread"><h3>${n.type === 'vocab' ? 'Vocab card' : n.type === 'rule' ? 'Grammar rule' : 'Notes'}</h3><span class="small muted">${qf.kind === 'manual' ? plural(qf.qs.length, 'own question') : qf.kind === 'card' ? 'free card questions' : qf.kind === 'auto' ? plural(qf.qs.length, 'basic auto question') : 'no questions'}</span></div>
+    ${isCard(n) ? cardHTML(n) : `<div class="prewrap">${esc(n.content)}</div>`}
     ${n.questions ? `<hr class="sep"><div class="label">Your questions</div><div class="prewrap small">${esc(n.questions)}</div>` : ''}
   </div>
   <div class="card"><div class="row spread" style="margin-bottom:6px"><h3>Revision history</h3><span class="small muted">${plural(n.history.length, 'attempt')}</span></div>
@@ -916,8 +1033,11 @@ function viewSession() {
     return sessionTop() + `<div class="card stack" style="gap:16px">${head}
       <p class="muted">Your notes stay hidden until you finish. Choose how to recall:</p>
       <div class="modes">
-        <button class="mode" data-act="mode-written"><b>Written recall</b><span class="muted small">Write everything you remember on a blank page, then compare with your notes.</span></button>
-        <button class="mode" data-act="mode-qa" ${qf.qs.length ? '' : 'disabled'}><b>Question recall</b><span class="muted small">${qf.kind === 'manual' ? `${plural(qf.qs.length, 'question')} you wrote, one at a time.` : qf.kind === 'auto' ? `${plural(qf.qs.length, 'basic fill-in-the-blank prompt')} made from your note lines (simple rules, not AI). Add your own questions in the note for better ones.` : 'No questions available. Add some in the note editor.'}</span></button>
+        ${(() => {
+          const w = `<button class="mode" data-act="mode-written"><b>Written recall</b><span class="muted small">${isCard(n) ? (n.type === 'vocab' ? 'Write the meaning, synonyms, antonyms and a sentence from memory.' : 'Write the rule and an example from memory.') : 'Write everything you remember on a blank page, then compare with your notes.'}</span></button>`;
+          const q = `<button class="mode" data-act="mode-qa" ${qf.qs.length ? '' : 'disabled'}><b>${qf.kind === 'card' ? 'Quick questions' : 'Question recall'}</b><span class="muted small">${qf.kind === 'manual' ? `${plural(qf.qs.length, 'question')} you wrote, one at a time.` : qf.kind === 'card' ? (n.type === 'vocab' ? 'A different mix each time: word from meaning, fill the blank, meaning, synonym, antonym. Free, no AI.' : 'Fix the wrong sentence, then state the rule. Free, no AI.') : qf.kind === 'auto' ? `${plural(qf.qs.length, 'basic fill-in-the-blank prompt')} made from your note lines (simple rules, not AI). Add your own questions in the note for better ones.` : 'No questions available. Add some in the note editor.'}</span></button>`;
+          return qf.kind === 'card' ? q + w : w + q;
+        })()}
         ${db.settings.ai ? `<button class="mode" data-act="mode-ai"><b>AI questions <span class="ai-mark">AI</span></b><span class="muted small">Fresh questions made from your notes each time by ${esc(db.settings.aiModel)} through Puter.js. Needs internet.</span></button>` : ''}
       </div>
       <div class="row"><button class="btn ghost sm" data-act="skip">${S.skipped.has(n.id) ? 'Skip for today' : 'Skip for now'}</button></div>
@@ -982,9 +1102,9 @@ function viewResult(n) {
   const quick = [[35, 'Weak', 'below 50'], [62, 'Partial', '50–74'], [82, 'Good', '75–89'], [95, 'Strong', '90–100']];
   return `
   ${S.mode === 'written' ? `<div class="compare">
-    <div class="card pane"><div class="label" style="margin-bottom:8px">Original notes</div><pre>${esc(n.content)}</pre></div>
+    <div class="card pane"><div class="label" style="margin-bottom:8px">Original notes</div>${cardHTML(n)}</div>
     <div class="card pane yours"><div class="label" style="margin-bottom:8px">Your recall · ${fmtDur(S.duration)}</div><pre>${esc(S.recall || '(nothing written)')}</pre></div>
-  </div>` : `<div class="card pane"><div class="label" style="margin-bottom:8px">Original notes</div><pre>${esc(n.content)}</pre></div>`}
+  </div>` : `<div class="card pane"><div class="label" style="margin-bottom:8px">Original notes</div>${cardHTML(n)}</div>`}
   ${analysis}
   ${db.settings.ai ? aiEvalHTML() : ''}
   <div class="card stack">
@@ -1025,7 +1145,7 @@ function aiEvalHTML() {
   return `<div class="ai-box stack">
     <div class="row spread"><h3>AI evaluation <span class="ai-mark">AI</span></h3><span class="num" style="font-size:1.4rem"><b>${a.score}</b>/100</span></div>
     ${ul('Remembered', a.remembered)}${ul('Forgotten', a.forgotten)}${ul('Mistakes', a.mistakes)}
-    ${a.breakdown ? `<div><div class="label">Breakdown</div><p class="small">${esc(a.breakdown)}</p></div>` : ''}
+    ${a.breakdown ? `<div><div class="label">${a.corrected || a.remembered.length ? 'Breakdown' : 'Tip'}</div><p class="small">${esc(a.breakdown)}</p></div>` : ''}
     ${a.corrected ? `<details><summary class="small">Corrected version</summary><div class="prewrap small" style="margin-top:6px">${esc(a.corrected)}</div></details>` : ''}
     ${a.interval ? `<p class="small muted">AI suggests revising again in ${plural(a.interval, 'day')}${a.intervalReason ? ` (${esc(a.intervalReason)})` : ''}. The app's own schedule below uses the score.</p>` : ''}
     <p class="small muted">AI can misjudge. Change the score below if it looks wrong.</p>
@@ -1161,11 +1281,13 @@ function viewSettings() {
     ${s.ai ? `<div class="row">
         <label class="field" style="flex:1 1 220px"><span>Model</span><input type="text" id="set-model" list="modelList" value="${esc(s.aiModel)}"></label>
         <datalist id="modelList">${AI_MODELS.map(m => `<option value="${m}">`).join('')}</datalist>
+        <div class="field"><span>AI feedback</span><div class="seg" role="group" aria-label="AI feedback length">
+          <button class="${s.aiFeedback !== 'full' ? 'on' : ''}" data-act="ai-fb" data-v="short">Short</button><button class="${s.aiFeedback === 'full' ? 'on' : ''}" data-act="ai-fb" data-v="full">Full</button></div></div>
         <div class="field"><span>Puter account</span><div class="row"><span class="small" id="ai-status">Checking…</span><span id="ai-acct"></span></div></div>
       </div>
       <div class="row"><button class="btn" data-act="ai-off">Turn off AI</button></div>`
     : `<div class="row"><button class="btn primary" data-act="ai-on">Turn on AI</button></div>`}
-    <div class="notice info small">This adds an <b>AI questions</b> mode during revision and an <b>Evaluate with AI</b> button on the results screen. There's no API key: you sign in once with a free Puter account, and AI use comes from that account's free monthly allowance. When the allowance runs out, Puter asks you to upgrade; the manual export keeps working either way. When you press an AI button, that note's text and your recall are sent to Puter and the model provider. Everything else stays on this device and works offline. The default model, gpt-5.4-nano, is the fastest and uses the least allowance; any model name from Puter's model list works.</div>
+    <div class="notice info small">This adds an <b>AI questions</b> mode during revision and an <b>Evaluate with AI</b> button on the results screen. There's no API key: you sign in once with a free Puter account, and AI use comes from that account's free monthly allowance. When the allowance runs out, Puter asks you to upgrade; the manual export keeps working either way. When you press an AI button, that note's text and your recall are sent to Puter and the model provider. Everything else stays on this device and works offline. The default model, gpt-5.4-nano, is the fastest and uses the least allowance; any model name from Puter's model list works. <b>Short</b> feedback gives the score, up to 3 forgotten points, up to 3 mistakes and one tip, at roughly half the credits of <b>Full</b>, which adds a breakdown and a corrected version.</div>
   </div>
   <div class="card stack"><h3>Revision</h3>
     <label class="field" style="max-width:220px"><span>Daily session limit (notes)</span><input type="number" id="set-limit" min="5" max="300" value="${s.dailyLimit}"></label>
@@ -1243,8 +1365,13 @@ function loadExamples() {
     { subject: 'Science', title: 'Newton\'s laws of motion', content: 'First law (inertia): a body stays at rest or uniform motion unless an external force acts\nSecond law: F = ma; force equals rate of change of momentum\nThird law: every action has an equal and opposite reaction, acting on different bodies\nSI unit of force: newton (N) = kg·m/s²\nMomentum p = mv; conserved when no external force acts', questions: '' },
     { subject: 'History', title: 'Revolt of 1857: key centres', content: 'Started at Meerut on 10 May 1857 when sepoys revolted\nDelhi: Bahadur Shah Zafar proclaimed emperor; British commander John Nicholson\nKanpur: Nana Saheb, with Tantia Tope\nLucknow: Begum Hazrat Mahal\nJhansi: Rani Lakshmibai, died fighting near Gwalior in 1858\nImmediate cause: greased cartridges of the Enfield rifle', questions: '' }
   ];
+  const card = (type, title, fields) => ({ type, subject: 'English', title, fields, content: cardContent(type, fields), questions: '' });
+  ex.push(
+    card('vocab', 'Ephemeral', { word: 'Ephemeral', meaning: 'lasting for a very short time (kshanik)', synonyms: 'transient, fleeting, momentary', antonyms: 'permanent, enduring', example: 'Fame on social media is often ephemeral.', extra: '' }),
+    card('rule', 'Each / Every + singular verb', { rule: 'Subjects beginning with each, every, either or neither take a singular verb and a singular pronoun.', wrong: 'Each of the boys have done their homework.', correct: 'Each of the boys has done his homework.', exception: '' })
+  );
   ex.forEach(e => db.notes.push(Object.assign({ id: uid(), createdAt: now, updatedAt: now, interval: 1, due: t, lapses: 0, history: [], deletedAt: null, tags: ['example'] }, e)));
-  if (save()) { toast('Loaded 3 example notes, due today'); render(); }
+  if (save()) { toast('Loaded 5 example notes, due today'); render(); }
 }
 
 /* ============ events ============ */
@@ -1303,6 +1430,15 @@ document.addEventListener('click', e => {
       Object.assign(S, { phase: 'qa', mode: 'questions', qkind: qf.kind, qa: qf.qs.map(x => ({ ...x, ans: '', mark: null, revealed: false })), qi: 0, start: Date.now() });
       render(); break;
     }
+    case 'note-type': {
+      const f = $('#noteForm'); f.dataset.type = v;
+      $$('[data-group]', f).forEach(g => { g.hidden = g.dataset.group !== v; });
+      $$('[data-act=note-type]').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+      const s = $('#f-subject'); if (v !== 'topic' && !s.value.trim()) s.value = 'English';
+      $({ topic: '#f-title', vocab: '#v-word', rule: '#r-title' }[v])?.focus();
+      if (!f.dataset.id) noteDraftSoon();
+      break;
+    }
     case 'mode-ai': {
       const note = curNote();
       aiBusy(el, 'Writing questions…', async () => {
@@ -1328,6 +1464,7 @@ document.addEventListener('click', e => {
     }
     case 'ai-on': db.settings.ai = true; save(); loadPuter().catch(() => {}); render(); break;
     case 'ai-off': db.settings.ai = false; save(); render(); break;
+    case 'ai-fb': db.settings.aiFeedback = v; save(); render(); break;
     case 'ai-signin': aiBusy(el, 'Opening…', async () => { await ensureAI(); toast('Signed in to Puter'); render(); }); break;
     case 'ai-signout': aiBusy(el, 'Signing out…', async () => { const p = await loadPuter(); await p.auth.signOut(); toast('Signed out'); render(); }); break;
     case 'back-pick': S.phase = 'pick'; render(); break;
@@ -1406,9 +1543,7 @@ document.addEventListener('keydown', e => {
 let draftTimer = null;
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.closest('#noteForm') && !$('#noteForm').dataset.id) {
-    clearTimeout(draftTimer); draftTimer = setTimeout(() => { const f = $('#noteForm'); if (f && !f.dataset.id) lsSet('recalldesk.notedraft', JSON.stringify({ ...readForm(), tags: $('#f-tags').value })); }, 300);
-  }
+  if (t.closest('#noteForm') && !$('#noteForm').dataset.id) noteDraftSoon();
   if (t.id === 'recall' && S) { S.recall = t.value; clearTimeout(draftTimer); draftTimer = setTimeout(() => lsSet('recalldesk.recalldraft', JSON.stringify({ id: curNote().id, text: t.value })), 400); }
   if (t.id === 'qa-ans' && S) S.qa[S.qi].ans = t.value;
   if (t.dataset.res && S && S.res) S.res[t.dataset.res] = t.value;
@@ -1426,6 +1561,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'lib-subj') { libState.subj = t.value; fillLibrary(); }
   if (t.id === 'lib-st') { libState.st = t.value; fillLibrary(); }
+  if (t.id === 'lib-type') { libState.type = t.value; fillLibrary(); }
   if (t.id === 't-show') { S.showTimer = t.checked; $('#t-wrap').hidden = !t.checked; }
   if (t.id === 't-limit') { S.limit = +t.value; }
   if (t.id === 'set-model') { db.settings.aiModel = t.value.trim() || 'gpt-5.4-nano'; save(); toast('Model saved'); }
