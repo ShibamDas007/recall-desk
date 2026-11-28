@@ -30,6 +30,7 @@
   --good:#6CC07A; --warn:#E3A33C; --bad:#F08B80; --due:#88A9F2; color-scheme:dark;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--f-body);
   padding-top:env(safe-area-inset-top,0px)}
@@ -201,6 +202,8 @@ details[open]>summary::before{transform:rotate(90deg)}
 .seg button{border:0;background:var(--surface);padding:7px 14px;cursor:pointer;font-weight:700;font-size:.88rem;border-left:1px solid var(--line)}
 .seg button:first-child{border-left:0}
 .seg button.on{background:var(--accent);color:var(--accent-ink)}
+.seg.tabs{display:grid;grid-template-columns:repeat(3,1fr)}
+.seg.tabs button{padding:10px 8px;font-size:.95rem}
 table{border-collapse:collapse;width:100%;font-size:.9rem}
 th,td{text-align:left;padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}
 th{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);border-top:0}
@@ -275,7 +278,7 @@ const fmtDur = s => s == null ? '—' : `${Math.floor(s / 60)}:${pad(s % 60)}`;
 /* ============ storage ============ */
 function freshDB() {
   return { version: 1, notes: [], createdAt: new Date().toISOString(),
-    settings: { theme: 'system', remindTime: '19:00', notify: false, dailyLimit: 30, lastNotified: '', lastBackup: '', lastSubject: '', ai: false, aiModel: 'gpt-5.4-nano', aiFeedback: 'short' } };
+    settings: { theme: 'system', remindTime: '19:00', notify: false, dailyLimit: 30, lastNotified: '', lastBackup: '', lastSubject: '', ai: false, aiModel: 'gpt-5.4-nano', aiFeedback: 'short', aiProvider: 'puter', geminiModel: 'gemini-3.5-flash-lite' } };
 }
 let db, storageOK = true, loadWarning = '';
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { storageOK = false; return null; } }
@@ -431,7 +434,7 @@ function autoQs(content) {
   return qs;
 }
 /* ---- card note types: vocab & grammar rule ---- */
-const NOTE_TYPES = [['topic', 'Topic'], ['vocab', 'Vocab'], ['rule', 'Grammar rule']];
+const NOTE_TYPES = [['topic', 'Topic'], ['vocab', 'Vocab'], ['rule', 'Rule']];
 const isCard = n => n.type === 'vocab' || n.type === 'rule';
 function cardContent(type, f) {
   if (type === 'vocab') return [`${f.word} – ${f.meaning}`, f.synonyms && `Synonyms: ${f.synonyms}`, f.antonyms && `Antonyms: ${f.antonyms}`, f.example && `E.g. ${f.example}`, f.extra].filter(Boolean).join('\n');
@@ -615,19 +618,55 @@ function parseJSON(t) {
   if (a < 0 || b < a) throw new Error('format');
   return JSON.parse(t.slice(a, b + 1));
 }
+/* Gemini (Google AI Studio key). The key lives only in this browser: never in backups or the site's code. */
+const GKEY = 'recalldesk.geminiKey';
+const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+const getGeminiKey = () => (lsGet(GKEY) || '').trim();
+const useGemini = () => db.settings.aiProvider === 'gemini';
+const aiLabel = () => useGemini() ? `${db.settings.geminiModel} (Gemini)` : `${db.settings.aiModel} through Puter.js`;
+async function geminiText(prompt) {
+  const key = getGeminiKey(); if (!key) throw new Error('nokey');
+  if (!navigator.onLine) throw new Error('offline');
+  const model = (db.settings.geminiModel || GEMINI_MODELS[0]).replace(/^models\//, '');
+  let r;
+  try {
+    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3, responseMimeType: 'application/json' } })
+    });
+  } catch (e) { throw new Error('offline'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error((j.error && j.error.message) || 'HTTP ' + r.status); e.status = r.status; e.gemini = true; throw e; }
+  const t = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(p => p.text || '').join('');
+  if (!t) throw new Error(j.promptFeedback && j.promptFeedback.blockReason ? 'blocked' : 'format');
+  return t;
+}
 async function aiJSON(prompt) {
-  const p = await ensureAI();
-  const res = await p.ai.chat(prompt, { model: db.settings.aiModel || 'gpt-5.4-nano', temperature: 0.3, normalize: true });
-  try { return parseJSON(aiText(res)); } catch (e) { throw new Error('format'); }
+  let text;
+  if (useGemini()) text = await geminiText(prompt);
+  else {
+    const p = await ensureAI();
+    text = aiText(await p.ai.chat(prompt, { model: db.settings.aiModel || 'gpt-5.4-nano', temperature: 0.3, normalize: true }));
+  }
+  try { return parseJSON(text); } catch (e) { throw new Error('format'); }
 }
 function aiErr(e) {
   let m = e && (e.message || (e.error && (e.error.message || e.error))) || e;
   if (typeof m !== 'string') { try { m = JSON.stringify(m); } catch (_) { m = String(m); } }
+  const who = useGemini() ? 'Gemini' : 'Puter';
+  if (m === 'nokey') return 'Add your Gemini API key in Settings → AI assistant first.';
+  if (m === 'blocked') return 'Gemini refused this request (safety filter). Use the manual export for this one.';
+  if (m === 'format') return 'The AI reply was not in the expected format. Try again or pick another model in Settings.';
+  if (/offline|failed to fetch|network/i.test(m)) return `Could not reach ${who}. Check your internet, or use the manual AI export.`;
+  if (e && e.gemini) {
+    if (e.status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(m)) return 'Gemini free limit reached for now (per minute or per day). Wait a bit, or use the manual export.';
+    if (/API key not valid|API_KEY_INVALID/i.test(m) || e.status === 403) return 'Gemini rejected the API key. Check it in Settings → AI assistant.';
+    if (e.status === 404) return `Gemini has no model called "${db.settings.geminiModel}". Copy the exact model ID from AI Studio into Settings.`;
+    return 'Gemini error: ' + m.slice(0, 160);
+  }
   if (/popup_blocked/i.test(m)) return 'The sign-in popup was blocked. Allow popups for this site and try again.';
   if (/auth_window_closed/i.test(m)) return 'Sign-in was cancelled.';
-  if (/offline|failed to fetch|network/i.test(m)) return 'Could not reach Puter. Check your internet, or use the manual AI export.';
   if (/insufficient|quota|limit|funds|credit|usage/i.test(m)) return 'Your Puter AI allowance looks used up. Use the manual AI export instead.';
-  if (m === 'format') return 'The AI reply was not in the expected format. Try again or pick another model in Settings.';
   return 'AI request failed: ' + m.slice(0, 140);
 }
 async function aiBusy(el, label, fn) {
@@ -724,7 +763,7 @@ function render() {
 function afterRender(v) {
   const af = $('[data-autofocus]'); if (af) { af.focus(); if (af.setSelectionRange && af.value) af.setSelectionRange(af.value.length, af.value.length); }
   if (v === 'revise' && S && S.phase === 'written') startTicker();
-  if (v === 'settings' && db.settings.ai && $('#ai-status')) {
+  if (v === 'settings' && db.settings.ai && !useGemini() && $('#ai-status')) {
     if (!navigator.onLine) { $('#ai-status').textContent = 'Offline'; return; }
     aiSignedIn().then(ok => {
       const st = $('#ai-status'), ac = $('#ai-acct'); if (!st) return;
@@ -816,16 +855,11 @@ function viewEdit(id) {
   if (!n) { try { d = JSON.parse(lsGet('recalldesk.notedraft') || 'null'); } catch (e) { d = null; } }
   d = Object.assign({ type: db.settings.lastType || 'topic', fields: {}, subject: db.settings.lastSubject || '', title: '', content: '', tags: '', questions: '' }, d || {});
   const t = d.type, f = d.fields || {}, fv = k => esc(f[k] || '');
-  const focusFirst = !n && d.subject;
+  const focusFirst = !n;
   const af = (type, cond = true) => focusFirst && t === type && cond ? 'data-autofocus' : '';
   return `<div class="row spread"><h1>${n ? 'Edit note' : 'New note'}</h1>${n ? `<span class="small muted">Created ${fmtDT(n.createdAt)}</span>` : '<span class="small muted">First recall: tomorrow</span>'}</div>
   <form class="card stack" id="noteForm" data-id="${n ? n.id : ''}" data-type="${t}" autocomplete="off" novalidate>
-    <div class="seg" role="group" aria-label="Note type" style="align-self:flex-start">${NOTE_TYPES.map(([k, l]) => `<button type="button" class="${t === k ? 'on' : ''}" data-act="note-type" data-v="${k}">${l}</button>`).join('')}</div>
-    <div class="grid2">
-      <label class="field"><span>Subject</span><input type="text" id="f-subject" list="subjList" value="${esc(d.subject)}" placeholder="e.g. English" ${n || d.subject ? '' : 'data-autofocus'}></label>
-      <label class="field"><span>Tags <small>(optional, comma separated)</small></span><input type="text" id="f-tags" value="${esc(d.tags)}" placeholder="e.g. Aman Sir Lec-3, PYQ"></label>
-    </div>
-    <datalist id="subjList">${subjects().map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+    <div class="seg tabs" role="group" aria-label="Note type">${NOTE_TYPES.map(([k, l]) => `<button type="button" class="${t === k ? 'on' : ''}" data-act="note-type" data-v="${k}">${l}</button>`).join('')}</div>
 
     <div class="stack" data-group="topic" ${t === 'topic' ? '' : 'hidden'}>
       <label class="field"><span>Topic / title</span><input type="text" id="f-title" value="${t === 'topic' ? esc(d.title) : ''}" placeholder="e.g. Fundamental Rights: Articles 12–35" ${af('topic')}></label>
@@ -855,6 +889,11 @@ function viewEdit(id) {
       <label class="field"><span>Exception <small>(optional)</small></span><input type="text" id="r-exc" value="${fv('exception')}"></label>
     </div>
 
+    <div class="grid2">
+      <label class="field"><span>Subject</span><input type="text" id="f-subject" list="subjList" value="${esc(d.subject)}" placeholder="e.g. English"></label>
+      <label class="field"><span>Tags <small>(optional, comma separated)</small></span><input type="text" id="f-tags" value="${esc(d.tags)}" placeholder="e.g. Aman Sir Lec-3, PYQ"></label>
+    </div>
+    <datalist id="subjList">${subjects().map(s => `<option value="${esc(s)}">`).join('')}</datalist>
     <details ${d.questions ? 'open' : ''}><summary>Your own questions <span class="small muted">(optional)</span></summary>
       <div class="stack" style="margin-top:10px">
         <textarea id="f-questions" rows="5" placeholder="Q: Which article abolishes untouchability?&#10;A: Article 17&#10;&#10;Or one per line:  Writ against unlawful detention :: Habeas corpus">${esc(d.questions)}</textarea>
@@ -1038,7 +1077,7 @@ function viewSession() {
           const q = `<button class="mode" data-act="mode-qa" ${qf.qs.length ? '' : 'disabled'}><b>${qf.kind === 'card' ? 'Quick questions' : 'Question recall'}</b><span class="muted small">${qf.kind === 'manual' ? `${plural(qf.qs.length, 'question')} you wrote, one at a time.` : qf.kind === 'card' ? (n.type === 'vocab' ? 'A different mix each time: word from meaning, fill the blank, meaning, synonym, antonym. Free, no AI.' : 'Fix the wrong sentence, then state the rule. Free, no AI.') : qf.kind === 'auto' ? `${plural(qf.qs.length, 'basic fill-in-the-blank prompt')} made from your note lines (simple rules, not AI). Add your own questions in the note for better ones.` : 'No questions available. Add some in the note editor.'}</span></button>`;
           return qf.kind === 'card' ? q + w : w + q;
         })()}
-        ${db.settings.ai ? `<button class="mode" data-act="mode-ai"><b>AI questions <span class="ai-mark">AI</span></b><span class="muted small">Fresh questions made from your notes each time by ${esc(db.settings.aiModel)} through Puter.js. Needs internet.</span></button>` : ''}
+        ${db.settings.ai ? `<button class="mode" data-act="mode-ai"><b>AI questions <span class="ai-mark">AI</span></b><span class="muted small">Fresh questions made from your notes each time by ${esc(aiLabel())}. Needs internet.</span></button>` : ''}
       </div>
       <div class="row"><button class="btn ghost sm" data-act="skip">${S.skipped.has(n.id) ? 'Skip for today' : 'Skip for now'}</button></div>
     </div>`;
@@ -1139,7 +1178,7 @@ function viewResult(n) {
 function aiEvalHTML() {
   const a = S.aiEval;
   if (!a) return `<div class="ai-box row spread"><div class="grow stack" style="gap:4px"><h3>Evaluate with AI <span class="ai-mark">AI</span></h3>
-      <span class="small muted">Sends your notes and recall to ${esc(db.settings.aiModel)} through Puter.js. It fills in the score and details below; you review them before saving.</span></div>
+      <span class="small muted">Sends your notes and recall to ${esc(aiLabel())}. It fills in the score and details below; you review them before saving.</span></div>
       <button class="btn primary" data-act="ai-eval">Evaluate now</button></div>`;
   const ul = (t, xs, cls) => xs.length ? `<div><div class="label ${cls || ''}">${t}</div><ul>${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
   return `<div class="ai-box stack">
@@ -1277,17 +1316,33 @@ function viewSettings() {
     <div class="notice info small">How reminders work here: the app sends at most one notification a day, at or after your reminder time, listing what's due and overdue. Clicking it opens Today. A web page can only do this <b>while it's open in a browser tab</b> (pinned or in the background is fine). For a reminder that arrives even when the app is closed, add the daily calendar reminder below to your phone or computer calendar.</div>
     <div class="row"><button class="btn" data-act="dl-ics">Download daily calendar reminder (.ics)</button><span class="small muted">Repeats every day at ${esc(s.remindTime)} with an alert.</span></div>
   </div>
-  <div class="card stack"><div class="row spread"><h3>AI assistant <span class="ai-mark">AI</span></h3><span class="small muted">optional · uses Puter.js</span></div>
-    ${s.ai ? `<div class="row">
-        <label class="field" style="flex:1 1 220px"><span>Model</span><input type="text" id="set-model" list="modelList" value="${esc(s.aiModel)}"></label>
-        <datalist id="modelList">${AI_MODELS.map(m => `<option value="${m}">`).join('')}</datalist>
+  <div class="card stack"><div class="row spread"><h3>AI assistant <span class="ai-mark">AI</span></h3><span class="small muted">optional</span></div>
+    <p class="small muted">Adds an <b>AI questions</b> mode during revision and an <b>Evaluate with AI</b> button on the results screen. When you press an AI button, that note's text and your recall are sent to the AI service. Everything else stays on this device and works offline, and the manual export always works.</p>
+    ${s.ai ? `
+      <div class="row">
+        <div class="field"><span>Service</span><div class="seg" role="group" aria-label="AI service">
+          <button class="${!useGemini() ? 'on' : ''}" data-act="ai-provider" data-v="puter">Puter (no key)</button><button class="${useGemini() ? 'on' : ''}" data-act="ai-provider" data-v="gemini">Gemini (your key)</button></div></div>
         <div class="field"><span>AI feedback</span><div class="seg" role="group" aria-label="AI feedback length">
           <button class="${s.aiFeedback !== 'full' ? 'on' : ''}" data-act="ai-fb" data-v="short">Short</button><button class="${s.aiFeedback === 'full' ? 'on' : ''}" data-act="ai-fb" data-v="full">Full</button></div></div>
+      </div>
+      ${useGemini() ? `
+      <div class="grid2">
+        <label class="field"><span>Gemini API key</span><input type="password" id="set-gkey" value="${esc(getGeminiKey())}" placeholder="Paste key from AI Studio" autocomplete="off" spellcheck="false"></label>
+        <label class="field"><span>Model ID</span><input type="text" id="set-gmodel" list="gModelList" value="${esc(s.geminiModel)}"></label>
+        <datalist id="gModelList">${GEMINI_MODELS.map(m => `<option value="${m}">`).join('')}</datalist>
+      </div>
+      <div class="row"><button class="btn" data-act="gemini-test">Test connection</button><span class="small muted">${getGeminiKey() ? 'Key saved on this device' : 'No key yet'}</span></div>
+      <div class="notice info small">Get a free key at <b>aistudio.google.com</b> → Get API key, and paste it here. The key is stored only in this browser: it is never put in backups or in the site's code on GitHub. Free limits are per model and change over time. Flash-Lite models have the most room (recently about 500 requests a day), while the newest Flash models can be as low as 20 a day. Your current limits show in AI Studio. On the free tier, Google may use what you send to improve its products. If the model ID stops working, copy the current Flash-Lite ID from AI Studio's model list.</div>`
+      : `
+      <div class="row">
+        <label class="field" style="flex:1 1 220px"><span>Puter model</span><input type="text" id="set-model" list="modelList" value="${esc(s.aiModel)}"></label>
+        <datalist id="modelList">${AI_MODELS.map(m => `<option value="${m}">`).join('')}</datalist>
         <div class="field"><span>Puter account</span><div class="row"><span class="small" id="ai-status">Checking…</span><span id="ai-acct"></span></div></div>
       </div>
+      <div class="notice info small">No API key: you sign in once with a free Puter account, and AI use comes from that account's free monthly allowance. When it runs out, Puter asks you to upgrade. gpt-5.4-nano uses the least allowance.</div>`}
+      <p class="small muted"><b>Short</b> feedback gives the score, up to 3 forgotten points, up to 3 mistakes and one tip, using about half the tokens of <b>Full</b>, which adds a breakdown and a corrected version.</p>
       <div class="row"><button class="btn" data-act="ai-off">Turn off AI</button></div>`
     : `<div class="row"><button class="btn primary" data-act="ai-on">Turn on AI</button></div>`}
-    <div class="notice info small">This adds an <b>AI questions</b> mode during revision and an <b>Evaluate with AI</b> button on the results screen. There's no API key: you sign in once with a free Puter account, and AI use comes from that account's free monthly allowance. When the allowance runs out, Puter asks you to upgrade; the manual export keeps working either way. When you press an AI button, that note's text and your recall are sent to Puter and the model provider. Everything else stays on this device and works offline. The default model, gpt-5.4-nano, is the fastest and uses the least allowance; any model name from Puter's model list works. <b>Short</b> feedback gives the score, up to 3 forgotten points, up to 3 mistakes and one tip, at roughly half the credits of <b>Full</b>, which adds a breakdown and a corrected version.</div>
   </div>
   <div class="card stack"><h3>Revision</h3>
     <label class="field" style="max-width:220px"><span>Daily session limit (notes)</span><input type="number" id="set-limit" min="5" max="300" value="${s.dailyLimit}"></label>
@@ -1312,7 +1367,7 @@ function viewSettings() {
 function exportBackup() {
   const t = today();
   db.settings.lastBackup = t;
-  const ok = download(`recall-desk-backup-${t}.json`, JSON.stringify(db, null, 1), 'application/json');
+  const ok = download(`recall-desk-backup-${t}.json`, JSON.stringify(db, null, 1), 'application/json'); // Gemini key is stored separately, so it is never in backups
   if (ok) { save(); toast('Backup downloaded'); render(); }
 }
 function mergeImport(data) {
@@ -1462,7 +1517,13 @@ document.addEventListener('click', e => {
       });
       break;
     }
-    case 'ai-on': db.settings.ai = true; save(); loadPuter().catch(() => {}); render(); break;
+    case 'ai-on': db.settings.ai = true; save(); if (!useGemini()) loadPuter().catch(() => {}); render(); break;
+    case 'ai-provider': db.settings.aiProvider = v; save(); if (v === 'puter') loadPuter().catch(() => {}); render(); break;
+    case 'gemini-test': {
+      const k = $('#set-gkey'); if (k && k.value.trim() !== getGeminiKey()) lsSet(GKEY, k.value.trim());
+      aiBusy(el, 'Testing…', async () => { await geminiText('Reply with this JSON only: {"ok": true}'); toast(`Gemini works with ${db.settings.geminiModel}`); render(); });
+      break;
+    }
     case 'ai-off': db.settings.ai = false; save(); render(); break;
     case 'ai-fb': db.settings.aiFeedback = v; save(); render(); break;
     case 'ai-signin': aiBusy(el, 'Opening…', async () => { await ensureAI(); toast('Signed in to Puter'); render(); }); break;
@@ -1564,6 +1625,8 @@ document.addEventListener('change', e => {
   if (t.id === 'lib-type') { libState.type = t.value; fillLibrary(); }
   if (t.id === 't-show') { S.showTimer = t.checked; $('#t-wrap').hidden = !t.checked; }
   if (t.id === 't-limit') { S.limit = +t.value; }
+  if (t.id === 'set-gkey') { if (t.value.trim()) lsSet(GKEY, t.value.trim()); else lsDel(GKEY); toast(t.value.trim() ? 'Key saved on this device' : 'Key removed'); }
+  if (t.id === 'set-gmodel') { db.settings.geminiModel = t.value.trim().replace(/^models\//, '') || GEMINI_MODELS[0]; save(); toast('Model saved'); }
   if (t.id === 'set-model') { db.settings.aiModel = t.value.trim() || 'gpt-5.4-nano'; save(); toast('Model saved'); }
   if (t.id === 'set-time' && t.value) { db.settings.remindTime = t.value; db.settings.lastNotified = ''; save(); toast('Reminder time saved'); render(); }
   if (t.id === 'set-limit') { const v = Math.max(5, Math.min(300, Math.round(+t.value) || 30)); db.settings.dailyLimit = v; save(); toast('Daily limit saved'); }
@@ -1600,7 +1663,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { ch
 
 /* ============ boot ============ */
 load(); applyTheme(); render();
-if (db.settings.ai && navigator.onLine) loadPuter().catch(() => {}); // preload so sign-in popups open straight from the click
+if (db.settings.ai && !useGemini() && navigator.onLine) loadPuter().catch(() => {}); // preload so sign-in popups open straight from the click
 setInterval(checkReminder, 30000); checkReminder();
 let lastDay = today();
 setInterval(() => { if (today() !== lastDay) { lastDay = today(); if (!S && !$('#noteForm')) render(); } }, 60000);
