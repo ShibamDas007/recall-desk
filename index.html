@@ -28,22 +28,27 @@
   --f-display:"Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-body:"Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --f-mono:"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
-  --r:10px; color-scheme:light;
+  --r:10px; color-scheme:light; --scale:1;
+  /* chart colours for the retention donut: checked for colour-blind separation (light surface) */
+  --c-ret:#2E7A3A; --c-learn:#C98A1A; --c-due:#2A57BF;
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
   --bg:#0E1417; --surface:#151D21; --sunk:#1B252A; --ink:#E3EAEE; --muted:#93A2AD; --line:#26333A;
   --accent:#52B9B0; --accent-ink:#04211F; --accent-soft:#123230;
   --good:#6CC07A; --warn:#E3A33C; --bad:#F08B80; --due:#88A9F2; color-scheme:dark;
+  --c-ret:#2A7F3F; --c-learn:#C9902E; --c-due:#6E90E8;
 }}
 :root[data-theme="dark"]{
   --bg:#0E1417; --surface:#151D21; --sunk:#1B252A; --ink:#E3EAEE; --muted:#93A2AD; --line:#26333A;
   --accent:#52B9B0; --accent-ink:#04211F; --accent-soft:#123230;
   --good:#6CC07A; --warn:#E3A33C; --bad:#F08B80; --due:#88A9F2; color-scheme:dark;
+  --c-ret:#2A7F3F; --c-learn:#C9902E; --c-due:#6E90E8;
 }
+html{font-size:calc(16px * var(--scale))}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--f-body);
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 var(--f-body);
   padding-top:env(safe-area-inset-top,0px)}
 h1,h2,h3{font-family:var(--f-display);line-height:1.2;margin:0;text-wrap:balance;letter-spacing:-.01em}
 h1{font-size:1.7rem} h2{font-size:1.2rem} h3{font-size:1rem}
@@ -76,8 +81,9 @@ main{max-width:880px;margin:0 auto;padding-block:22px 60px;
 @media (max-width:700px){
   nav.main{position:fixed;left:0;right:0;bottom:0;margin:0;justify-content:space-around;background:var(--surface);border-top:1px solid var(--line);
     padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
-  nav.main a{font-size:.8rem;padding:8px 8px;text-align:center;flex:1}
-  main{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+  nav.main a{font-size:.8rem;padding:6px 4px;text-align:center;flex:1;min-height:52px;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+  nav.main a .badge{margin-left:3px;padding:0 5px}
+  main{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
   h1{font-size:1.45rem}
 }
 
@@ -132,7 +138,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .start-card{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:22px;border-color:var(--accent);
   background:linear-gradient(0deg,var(--accent-soft),var(--accent-soft)),var(--surface)}
 .start-card .big{font-family:var(--f-display);font-size:2.6rem;font-weight:700;line-height:1}
-.figs{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden}
+.figs{display:grid;grid-template-columns:repeat(6,1fr);gap:0;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden}
 .fig{padding:12px 14px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:2px;min-width:0}
 .fig:first-child{border-left:0}
 .fig b{font-family:var(--f-mono);font-size:1.35rem;font-variant-numeric:tabular-nums}
@@ -230,6 +236,96 @@ td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:righ
 .hbar .track i{display:block;height:100%;background:var(--accent)}
 .brow{border-top:1px solid var(--line);padding:9px 2px;display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
 .brow:first-child{border-top:0}
+.fig b small{font-family:var(--f-body);font-size:.8rem;font-weight:400;color:var(--muted)}
+.fig .sub{font-size:.75rem;color:var(--muted)}
+
+/* retention donut */
+.donut-wrap{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.donut{width:136px;height:136px;flex:none}
+.donut .arc{fill:none;stroke-width:15;animation:draw .7s ease-out}
+.donut .d-big{font-family:var(--f-display);font-weight:700;font-size:24px;fill:var(--ink)}
+.donut .d-sub{font-size:10.5px;fill:var(--muted)}
+@keyframes draw{from{stroke-dasharray:0 400}}
+.legend{display:flex;flex-direction:column;gap:7px;flex:1;min-width:180px}
+.legend .lg{display:grid;grid-template-columns:12px 1fr auto auto;gap:9px;align-items:center;font-size:.92rem}
+.legend .lg i{width:12px;height:12px;border-radius:3px}
+.legend .lg .num{text-align:right;min-width:2.5ch}
+.legend .lg .pc{color:var(--muted);font-size:.8rem;min-width:4ch;text-align:right}
+
+/* 14-day forecast */
+.fc{position:relative;display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:150px;padding-top:4px}
+.fc-col{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;height:100%;min-width:0;cursor:default;border-radius:4px}
+.fc-col:hover{background:var(--sunk)}
+.fc-v{font-family:var(--f-mono);font-size:.7rem;text-align:center;color:var(--muted);line-height:1.4}
+.fc-bar{display:flex;flex-direction:column-reverse;gap:2px;transform-origin:bottom;animation:rise .5s ease-out}
+.fc-bar i{display:block;background:var(--accent);border-radius:0}
+.fc-bar i:last-child{border-radius:4px 4px 0 0}
+.fc-bar i.o{background:var(--bad)}
+.fc-days{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;margin-top:4px}
+.fc-days span{font-size:.68rem;color:var(--muted);text-align:center;line-height:1.25;white-space:nowrap;overflow:hidden}
+.fc-days span.today{color:var(--ink);font-weight:700}
+.fc-lim{position:absolute;left:0;right:0;border-top:1.5px dashed var(--muted);pointer-events:none}
+.fc-lim span{position:absolute;right:0;top:-1.2rem;font-size:.68rem;color:var(--muted);background:var(--surface);padding:0 3px}
+@keyframes rise{from{transform:scaleY(0)}}
+
+/* activity heatmap */
+.hm{display:grid;grid-template-columns:auto 1fr;gap:4px 6px}
+.hm-months{grid-column:2;display:grid;grid-template-columns:repeat(16,1fr);gap:3px;font-size:.68rem;color:var(--muted);white-space:nowrap}
+.hm-days{display:grid;grid-template-rows:repeat(7,1fr);gap:3px;font-size:.66rem;color:var(--muted);line-height:1}
+.hm-days span{display:flex;align-items:center}
+.hm-grid{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:3px}
+.hm-grid i{aspect-ratio:1;border-radius:3px;background:var(--sunk);max-height:22px}
+.hm-grid i.l1{background:color-mix(in srgb,var(--accent) 30%,var(--surface))}
+.hm-grid i.l2{background:color-mix(in srgb,var(--accent) 55%,var(--surface))}
+.hm-grid i.l3{background:color-mix(in srgb,var(--accent) 80%,var(--surface))}
+.hm-grid i.l4{background:var(--accent)}
+.hm-grid i.fut{background:transparent}
+.hm-grid i.now{outline:1.5px solid var(--ink);outline-offset:-1.5px}
+.hm-key{display:flex;gap:3px;align-items:center;font-size:.72rem;color:var(--muted)}
+.hm-key i{width:11px;height:11px;border-radius:3px;background:var(--sunk);display:inline-block}
+
+/* session end */
+.cele-mark{width:64px;height:64px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
+.cele-mark svg{width:34px;height:34px}
+.cele-mark path{stroke-dasharray:40;animation:tick .5s .25s ease-out both}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+@keyframes tick{from{stroke-dashoffset:40}}
+.mv-up{color:var(--good);font-weight:700} .mv-down{color:var(--bad);font-weight:700} .mv-same{color:var(--muted)}
+
+/* score buttons shade red → amber → green */
+.scorebtn{border-left:4px solid var(--sc);background:color-mix(in srgb,var(--sc) 7%,var(--surface))}
+.scorebtn b{color:color-mix(in srgb,var(--sc) 75%,var(--ink))}
+.scorebtn.on{border-color:var(--sc);box-shadow:0 0 0 3px color-mix(in srgb,var(--sc) 30%,transparent);background:color-mix(in srgb,var(--sc) 16%,var(--surface))}
+.sc-0{--sc:var(--bad)} .sc-1{--sc:var(--warn)} .sc-2{--sc:color-mix(in srgb,var(--good) 60%,var(--warn))} .sc-3{--sc:var(--good)}
+
+/* phone: floating add button + swipeable answer card */
+.fab{display:none;position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:25;width:56px;height:56px;border-radius:50%;
+  background:var(--accent);color:var(--accent-ink);align-items:center;justify-content:center;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.22);animation:pop .3s ease-out}
+.fab svg{width:26px;height:26px}
+@media (max-width:700px){.fab{display:flex}}
+.fab[hidden]{display:none!important}
+.swipe{touch-action:pan-y;position:relative;transition:transform .2s ease-out}
+.swipe.dragging{transition:none}
+.swipe[data-dir=g]{box-shadow:0 0 0 3px var(--good)}
+.swipe[data-dir=m]{box-shadow:0 0 0 3px var(--bad)}
+.swipe[data-dir]::after{position:absolute;top:10px;font-weight:700;font-size:.85rem;padding:2px 10px;border-radius:999px;color:#fff}
+.swipe[data-dir=g]::after{content:"Got it";right:10px;background:var(--good)}
+.swipe[data-dir=m]::after{content:"Missed";left:10px;background:var(--bad)}
+.touch-only{display:none}
+@media (hover:none) and (pointer:coarse){.touch-only{display:block}}
+
+/* theme options */
+.swatches{display:flex;gap:10px;flex-wrap:wrap}
+.swatch{width:36px;height:36px;border-radius:50%;border:2px solid var(--surface);background:var(--sw);cursor:pointer;box-shadow:0 0 0 1px var(--line)}
+.swatch.on{box-shadow:0 0 0 2px var(--ink)}
+input[type=range]{accent-color:var(--accent);width:100%}
+
+/* motion: bars fill in */
+.progress i{animation:grow .45s ease-out}
+@keyframes grow{from{width:var(--from,0)}}
+.hbar .track i{animation:fill .6s ease-out}
+.meter i{animation:fill .6s ease-out}
+@keyframes fill{from{width:0}}
 .brow .bw{font-weight:700}
 .brow.skip{opacity:.75}
 
@@ -255,6 +351,7 @@ td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:righ
   </nav>
 </div></header>
 <main id="main"></main>
+<a class="fab" id="fab" href="#add" aria-label="Add note" title="Add note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></a>
 <div id="toasts" aria-live="polite"></div>
 <noscript><p style="padding:20px">Recall Desk needs JavaScript enabled.</p></noscript>
 
@@ -263,7 +360,15 @@ td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:righ
 /* ============ constants & helpers ============ */
 const KEY = 'recalldesk.v1';
 const LADDER = [1, 3, 7, 14, 30, 60];
-const DEFAULT_SUBJECTS = ['Math','Reasoning','English','Polity','History','Geography','Economics','Science','Current Affairs','Computer'];
+// Accent presets: [accent, text on accent, soft tint] for light and dark. Text on accent stays at 4.5:1 or better.
+const ACCENTS = {
+  teal:   { name: 'Teal',   light: ['#0E6B66', '#FFFFFF', '#DCEEEB'], dark: ['#52B9B0', '#04211F', '#123230'] },
+  blue:   { name: 'Blue',   light: ['#1F5FBF', '#FFFFFF', '#DDE8F8'], dark: ['#7FA8F0', '#0A1A33', '#16253D'] },
+  indigo: { name: 'Indigo', light: ['#4B4FB8', '#FFFFFF', '#E3E4F7'], dark: ['#9EA2F2', '#15163A', '#202246'] },
+  plum:   { name: 'Plum',   light: ['#8A3F86', '#FFFFFF', '#F2E1F0'], dark: ['#D99AD4', '#2E0E2C', '#33182F'] },
+  rose:   { name: 'Rose',   light: ['#B23A55', '#FFFFFF', '#F8E0E5'], dark: ['#F08EA3', '#3A0D17', '#3A1A21'] }
+};
+const DEFAULT_SUBJECTS =['Math','Reasoning','English','Polity','History','Geography','Economics','Science','Current Affairs','Computer'];
 const STOP = new Set(('the and that this with from have were which their there about into than then them they what when where while also been being because between both each more most other some such only over very will would could should does done just like your yours ours mine these those after before under again once here same able upon onto through during without within among across many much make made used uses using every first second third known called hai aur').split(' '));
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -293,7 +398,7 @@ const fmtDur = s => s == null ? '—' : `${Math.floor(s / 60)}:${pad(s % 60)}`;
 /* ============ storage ============ */
 function freshDB() {
   return { version: 1, notes: [], createdAt: new Date().toISOString(),
-    settings: { theme: 'system', remindTime: '19:00', notify: false, dailyLimit: 30, lastNotified: '', lastBackup: '', lastSubject: '', ai: false, aiModel: 'gpt-5.4-nano', aiFeedback: 'short', aiProvider: 'puter', geminiModel: 'gemini-3.5-flash-lite' } };
+    settings: { theme: 'system', accent: 'teal', textScale: 1, remindTime: '19:00', notify: false, dailyLimit: 30, lastNotified: '', lastBackup: '', lastSubject: '', ai: false, aiModel: 'gpt-5.4-nano', aiFeedback: 'short', aiProvider: 'puter', geminiModel: 'gemini-3.5-flash-lite' } };
 }
 let db, storageOK = true, loadWarning = '';
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { storageOK = false; return null; } }
@@ -310,6 +415,8 @@ function normalize(d) {
   const iso = v => { const x = new Date(v); return isNaN(x) ? new Date().toISOString() : x.toISOString(); };
   const st = d.settings;
   if (!['system', 'light', 'dark'].includes(st.theme)) st.theme = 'system';
+  if (!Object.hasOwn(ACCENTS, st.accent)) st.accent = 'teal';
+  st.textScale = Math.round(num(st.textScale, 1, 1, 1.4) * 10) / 10;
   if (!/^\d{2}:\d{2}$/.test(st.remindTime)) st.remindTime = '19:00';
   st.dailyLimit = Math.round(num(st.dailyLimit, 30, 5, 300));
   if (!['puter', 'gemini'].includes(st.aiProvider)) st.aiProvider = 'puter';
@@ -396,6 +503,15 @@ function queue() {
   return { over, due, all: [...over, ...due] };
 }
 const weakExtras = () => { const t = today(); return live().filter(n => n.due > t && isWeak(n)).sort((a, b) => b.lapses - a.lapses).slice(0, 5); };
+function activityByDay() { const c = {}; live().forEach(n => n.history.forEach(h => { const d = dstr(new Date(h.at)); c[d] = (c[d] || 0) + 1; })); return c; }
+function streaks() {
+  const days = activityByDay(), t = today();
+  let cur = 0, d = days[t] ? t : addDays(t, -1); // a streak stays alive until today ends
+  while (days[d]) { cur++; d = addDays(d, -1); }
+  let best = 0, run = 0, prev = null;
+  Object.keys(days).sort().forEach(x => { run = prev && diffDays(x, prev) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = x; });
+  return { cur, best, doneToday: !!days[t] };
+}
 function attemptsOn(day) { let c = 0; live().forEach(n => n.history.forEach(h => { if (dstr(new Date(h.at)) === day) c++; })); return c; }
 function subjects() {
   const s = new Set(DEFAULT_SUBJECTS); live().forEach(n => s.add(n.subject));
@@ -775,6 +891,14 @@ function toast(msg, kind = '') {
 function applyTheme() {
   const t = db.settings.theme, r = document.documentElement;
   if (t === 'system') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', t);
+  // Accent: a late <style> overrides the default teal in light, system-dark and forced-dark.
+  const a = ACCENTS[db.settings.accent] || ACCENTS.teal;
+  const vars = ([c, i, s]) => `--accent:${c};--accent-ink:${i};--accent-soft:${s};`;
+  let st = $('#accentStyle'); if (!st) { st = document.createElement('style'); st.id = 'accentStyle'; document.head.append(st); }
+  st.textContent = db.settings.accent === 'teal' ? '' :
+    `:root{${vars(a.light)}}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${vars(a.dark)}}}:root[data-theme="dark"]{${vars(a.dark)}}`;
+  r.style.setProperty('--scale', db.settings.textScale || 1);
+  const meta = $('meta[name=theme-color]'); if (meta) meta.content = a.light[0];
 }
 const chip = n => `<span class="chip st st-${status(n)}">${STATUS_LABEL[status(n)]}</span>`;
 function itemRow(n, act = 'open-note') {
@@ -810,6 +934,7 @@ function render() {
   else if (v === 'revise') html = S ? viewSession() : viewToday();
   else html = viewToday();
   m.innerHTML = `<div class="view stack" style="gap:18px">${html}</div>`;
+  $('#fab').hidden = ['add', 'bulk', 'edit', 'revise'].includes(v);
   if (v === 'library') fillLibrary();
   if (v === 'bulk') fillBulk();
   afterRender(v);
@@ -832,6 +957,70 @@ function updateBadge() {
   const q = queue(); const b = $('#navBadge');
   b.hidden = !q.all.length; b.textContent = q.all.length;
   document.title = (q.all.length ? `(${q.all.length}) ` : '') + 'Recall Desk';
+}
+
+/* ---- charts (hand-made SVG/HTML, no libraries) ---- */
+function donutHTML(cnt, total) {
+  const R = 50, C = 2 * Math.PI * R;
+  const segs = [['retained', 'var(--c-ret)', 'Retained'], ['learning', 'var(--c-learn)', 'Learning'], ['due', 'var(--c-due)', 'Due / overdue']];
+  const parts = segs.filter(s => cnt[s[0]] > 0), gap = parts.length > 1 ? 2.5 : 0; // 2px surface gap between segments
+  let off = 0;
+  const arcs = parts.map(([k, col, l]) => {
+    const len = cnt[k] / total * C, d = Math.max(0.5, len - gap);
+    const a = `<circle class="arc" r="${R}" cx="60" cy="60" stroke="${col}" stroke-dasharray="${d.toFixed(2)} ${(C - d).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"><title>${l}: ${cnt[k]} (${Math.round(cnt[k] / total * 100)}%)</title></circle>`;
+    off += len; return a;
+  }).join('');
+  const pr = Math.round(cnt.retained / total * 100);
+  return `<svg class="donut" viewBox="0 0 120 120" role="img" aria-label="${pr}% retained: ${cnt.retained} retained, ${cnt.learning} learning, ${cnt.due} due or overdue">
+    <g transform="rotate(-90 60 60)">${arcs}</g>
+    <text x="60" y="62" text-anchor="middle" class="d-big">${pr}%</text><text x="60" y="78" text-anchor="middle" class="d-sub">retained</text></svg>`;
+}
+function forecastHTML() {
+  const t = today(), ns = live(), lim = db.settings.dailyLimit;
+  const over = ns.filter(n => n.due < t).length;
+  const days = Array.from({ length: 14 }, (_, i) => { const d = addDays(t, i); return { d, i, n: ns.filter(x => x.due === d).length, o: i === 0 ? over : 0 }; });
+  const maxN = Math.max(...days.map(x => x.n + x.o));
+  if (!maxN) return '';
+  const showLim = maxN >= lim * 0.6, top = Math.max(maxN, showLim ? lim : 0) * 1.08;
+  const total = days.reduce((s, x) => s + x.n + x.o, 0), heavy = days.filter(x => x.n + x.o > lim).length;
+  const wd = s => parseD(s).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  return `<div class="card stack" style="gap:10px">
+    <div class="row spread"><h3>Coming up · next 14 days</h3><span class="small muted">${plural(total, 'review')}${heavy ? ` · ${plural(heavy, 'day')} over your limit of ${lim}` : ''}</span></div>
+    <div><div class="fc" role="img" aria-label="Reviews due per day for the next 14 days">
+      ${days.map(x => { const v = x.n + x.o; const h = v / top * 100;
+        return `<div class="fc-col" title="${x.i ? wd(x.d) : 'Today'}: ${v} due${x.o ? ` (${x.o} overdue)` : ''}"><span class="fc-v">${v || ''}</span>${v ? `<div class="fc-bar" style="height:max(3px, calc((100% - 1.2rem) * ${(h / 100).toFixed(3)}))">${x.n ? `<i style="flex:${x.n}"></i>` : ''}${x.o ? `<i class="o" style="flex:${x.o}"></i>` : ''}</div>` : ''}</div>`; }).join('')}
+      ${showLim ? `<div class="fc-lim" style="bottom:calc((100% - 4px - 1.2rem) * ${(lim / top).toFixed(3)})"><span>limit ${lim}</span></div>` : ''}
+    </div>
+    <div class="fc-days">${days.map(x => `<span class="${x.i ? '' : 'today'}">${x.i ? parseD(x.d).toLocaleDateString(undefined, { weekday: 'narrow' }) + '<br>' + parseD(x.d).getDate() : 'Now'}</span>`).join('')}</div></div>
+    <div class="row small muted" style="gap:14px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--accent)"></i> Due</span>${over ? `<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--bad)"></i> Overdue (${over})</span>` : ''}${showLim ? '<span>- - Daily session limit</span>' : ''}</div>
+  </div>`;
+}
+function heatmapHTML() {
+  const counts = activityByDay(), t = today(), W = 16;
+  const monThis = addDays(t, -((parseD(t).getDay() + 6) % 7)), start = addDays(monThis, -(W - 1) * 7);
+  const lvl = c => !c ? '' : c <= 2 ? 'l1' : c <= 5 ? 'l2' : c <= 10 ? 'l3' : 'l4';
+  const fmt = s => parseD(s).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  let cells = '', months = '', lastM = -1, active = 0;
+  for (let w = 0; w < W; w++) {
+    const wk = addDays(start, w * 7), m = parseD(wk).getMonth();
+    months += `<span>${m !== lastM && (w < W - 2 || lastM === -1) ? parseD(wk).toLocaleDateString(undefined, { month: 'short' }) : ''}</span>`; lastM = m;
+    for (let d = 0; d < 7; d++) {
+      const day = addDays(start, w * 7 + d), c = counts[day] || 0;
+      if (day > t) { cells += '<i class="fut"></i>'; continue; }
+      if (c) active++;
+      cells += `<i class="${lvl(c)}${day === t ? ' now' : ''}" title="${fmt(day)}: ${c ? plural(c, 'revision') : 'no revisions'}"></i>`;
+    }
+  }
+  const sk = streaks();
+  return `<div class="card stack"><div class="row spread"><h3>Activity</h3><span class="small muted">${active} active ${active === 1 ? 'day' : 'days'} in ${W} weeks</span></div>
+    <div class="hm" role="img" aria-label="Revisions per day over the last ${W} weeks">
+      <div class="hm-months">${months}</div>
+      <div class="hm-days"><span>M</span><span></span><span>W</span><span></span><span>F</span><span></span><span></span></div>
+      <div class="hm-grid">${cells}</div>
+    </div>
+    <div class="row spread small"><span class="muted">Current streak <b class="num" style="color:var(--ink)">${sk.cur}</b> · best <b class="num" style="color:var(--ink)">${sk.best}</b></span>
+      <span class="hm-key">Less <i></i><i class="l1" style="background:color-mix(in srgb,var(--accent) 30%,var(--surface))"></i><i style="background:color-mix(in srgb,var(--accent) 55%,var(--surface))"></i><i style="background:color-mix(in srgb,var(--accent) 80%,var(--surface))"></i><i style="background:var(--accent)"></i> More</span></div>
+  </div>`;
 }
 
 /* ---- Today ---- */
@@ -863,24 +1052,29 @@ function viewToday() {
     </div>
     <button class="btn primary lg" data-act="start" ${pending ? '' : 'disabled'}>Start revision</button>
   </div>`;
-  const up = ns.filter(n => n.due > t && n.due <= addDays(t, 7)).length;
+  const up = ns.filter(n => n.due > t && n.due <= addDays(t, 7)).length, sk = streaks();
   out += `<div class="figs">
     <div class="fig ${q.over.length ? 'alert' : ''}"><span class="label">Overdue</span><b>${q.over.length}</b></div>
     <div class="fig"><span class="label">Due today</span><b>${q.due.length}</b></div>
     <div class="fig"><span class="label">Done today</span><b>${attemptsOn(t)}</b></div>
+    <div class="fig" title="Days in a row with at least one revision"><span class="label">Streak</span><b>${sk.cur}<small> ${sk.cur === 1 ? 'day' : 'days'}</small></b><span class="sub">${sk.cur && !sk.doneToday ? 'revise today to keep it' : `best ${sk.best}`}</span></div>
     <div class="fig"><span class="label">Next 7 days</span><b>${up}</b></div>
     <div class="fig"><span class="label">Notes</span><b>${ns.length}</b></div>
   </div>`;
   const cnt = { learning: 0, retained: 0, due: 0 };
   ns.forEach(n => { const s = status(n); if (s === 'retained') cnt.retained++; else if (s === 'learning') cnt.learning++; else cnt.due++; });
-  const pct = x => (x / ns.length * 100).toFixed(1) + '%';
-  out += `<div class="card stack" style="gap:10px">
+  const pc = x => Math.round(x / ns.length * 100) + '%';
+  out += `<div class="card stack" style="gap:12px">
     <div class="row spread"><h3>Retention progress</h3><span class="small muted num">${cnt.retained} / ${ns.length} retained</span></div>
-    <div class="meter" role="img" aria-label="${cnt.retained} retained, ${cnt.learning} learning, ${cnt.due} due or overdue">
-      <i style="width:${pct(cnt.retained)};background:var(--good)"></i><i style="width:${pct(cnt.learning)};background:var(--warn)"></i><i style="width:${pct(cnt.due)};background:var(--due)"></i></div>
-    <div class="row small muted" style="gap:16px"><span><b style="color:var(--good)">●</b> Retained ${cnt.retained}</span><span><b style="color:var(--warn)">●</b> Learning ${cnt.learning}</span><span><b style="color:var(--due)">●</b> Due/overdue ${cnt.due}</span></div>
-    <p class="small muted">Retained = interval of 30+ days and last score 75 or higher.</p>
+    <div class="donut-wrap">${donutHTML(cnt, ns.length)}
+      <div class="legend">
+        <div class="lg"><i style="background:var(--c-ret)"></i><span>Retained</span><b class="num">${cnt.retained}</b><span class="pc num">${pc(cnt.retained)}</span></div>
+        <div class="lg"><i style="background:var(--c-learn)"></i><span>Learning</span><b class="num">${cnt.learning}</b><span class="pc num">${pc(cnt.learning)}</span></div>
+        <div class="lg"><i style="background:var(--c-due)"></i><span>Due / overdue</span><b class="num">${cnt.due}</b><span class="pc num">${pc(cnt.due)}</span></div>
+        <p class="small muted" style="margin-top:4px">Retained = interval of 30+ days and last score 75 or higher.</p>
+      </div></div>
   </div>`;
+  out += forecastHTML();
   if (q.over.length > lim) {
     out += `<div class="notice"><div class="row spread"><span class="grow">${q.over.length} notes are overdue, more than your daily limit of ${lim}. Spreading keeps the most overdue ${lim} for today and moves the rest across the next few days, ${lim} per day.</span>
       <button class="btn sm" data-act="spread-backlog" data-confirm="Confirm spread">Spread backlog</button></div></div>`;
@@ -1229,10 +1423,10 @@ function nextInSession() {
   render(); window.scrollTo(0, 0);
 }
 function sessionTop() {
-  const total = S.ids.length;
-  return `<div class="stack" style="gap:8px"><div class="rev-top"><span class="label">Revision ${Math.min(S.i + 1, total)} of ${total}</span>
+  const total = S.ids.length, pct = S.i / total * 100, from = S.lastPct ?? pct; S.lastPct = pct;
+  return `<div class="stack" style="gap:8px"><div class="rev-top"><span class="label">Revision ${Math.min(S.i + 1, total)} of ${total}${S.done.length ? ` · ${S.done.length} done` : ''}</span>
     <button class="btn sm ghost" data-act="end-session">End session</button></div>
-    <div class="progress"><i style="width:${(S.i / total * 100).toFixed(1)}%"></i></div></div>`;
+    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${S.i}"><i style="width:${pct.toFixed(1)}%;--from:${from.toFixed(1)}%"></i></div></div>`;
 }
 function viewSession() {
   if (S.phase === 'end') return viewSessionEnd();
@@ -1270,7 +1464,7 @@ function viewSession() {
   }
   if (S.phase === 'qa') {
     const x = S.qa[S.qi], total = S.qa.length;
-    return sessionTop() + `<div class="card stack">${head}
+    return sessionTop() + `<div class="card stack${x.revealed ? ' swipe' : ''}" ${x.revealed ? 'data-swipe' : ''}>${head}
       <div class="row spread"><span class="label">Question ${S.qi + 1} of ${total}${S.qkind === 'auto' ? ' · basic auto prompt' : S.qkind === 'ai' ? ' · AI-generated' : ''}</span></div>
       <h2 style="font-family:var(--f-body);font-weight:700;font-size:1.15rem">${esc(x.q)}</h2>
       ${x.revealed ? `
@@ -1281,7 +1475,8 @@ function viewSession() {
         <div class="row"><span class="small muted">How did you do?</span>
           <button class="btn" data-act="qa-mark" data-v="g"><span class="mark-g">●</span> Got it</button>
           <button class="btn" data-act="qa-mark" data-v="p"><span class="mark-p">●</span> Partly</button>
-          <button class="btn" data-act="qa-mark" data-v="m"><span class="mark-m">●</span> Missed</button></div>`
+          <button class="btn" data-act="qa-mark" data-v="m"><span class="mark-m">●</span> Missed</button></div>
+        <p class="small muted touch-only">Or swipe the card: right for Got it, left for Missed.</p>`
       : `<textarea id="qa-ans" rows="4" data-autofocus placeholder="Type your answer from memory">${esc(x.ans || '')}</textarea>
         <div class="row"><button class="btn primary" data-act="qa-submit">Show answer</button><span class="small muted"><span class="kbd">Ctrl</span> + <span class="kbd">Enter</span></span></div>`}
     </div>`;
@@ -1332,7 +1527,7 @@ function viewResult(n) {
   <div class="card stack" id="evalCard">
     <div class="row spread"><h3>Score this attempt</h3>
       <div class="seg" role="group" aria-label="Score from"><button class="${r.source === 'self' ? 'on' : ''}" data-act="res-src" data-v="self">Self-evaluated</button><button class="${r.source === 'ai' ? 'on' : ''}" data-act="res-src" data-v="ai">From external AI</button></div></div>
-    <div class="scorebtns">${quick.map(([v, l, rng]) => `<button class="scorebtn ${+r.score === v ? 'on' : ''}" data-act="res-quick" data-v="${v}"><b>${l}</b><small>${rng}</small></button>`).join('')}</div>
+    <div class="scorebtns">${quick.map(([v, l, rng], qi) => `<button class="scorebtn sc-${qi} ${+r.score === v ? 'on' : ''}" data-act="res-quick" data-v="${v}"><b>${l}</b><small>${rng}</small></button>`).join('')}</div>
     <div class="row"><label class="field" style="width:140px"><span>Exact score</span><input type="number" id="res-score" min="0" max="100" value="${esc(r.score)}" placeholder="0–100"></label>
       ${S.mode === 'questions' ? `<span class="small muted" style="align-self:flex-end;padding-bottom:10px">Pre-filled from your marks: got = 1, partly = ½.</span>` : ''}</div>
     <div class="next-preview" id="res-preview">${preview ? `Next revision in <b>${plural(preview.next, 'day')}</b> (${parseD(addDays(today(), preview.next)).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}). ${esc(preview.rule)}` : 'Pick a score to see when this comes back.'}</div>
@@ -1369,11 +1564,20 @@ function curAtt() {
 function viewSessionEnd() {
   const d = S.done;
   const avg = d.length ? Math.round(d.reduce((s, x) => s + x.score, 0) / d.length) : null;
+  const upN = d.filter(x => x.next > x.prev).length, downN = d.filter(x => x.score < 50).length, sk = streaks();
+  const line = avg == null ? '' : avg >= 85 ? 'Excellent session.' : avg >= 70 ? 'Solid session.' : avg >= 50 ? 'Good effort. The shaky ones come back sooner.' : 'A tough one. Those notes come back tomorrow, which is how they stick.';
+  const mv = x => x.score < 50 ? `<span class="mv-down" title="Back to tomorrow">↓</span>` : x.next > x.prev ? `<span class="mv-up" title="Gap grew">↑</span>` : `<span class="mv-same">→</span>`;
   return `<div class="card stack" style="gap:14px">
+    ${d.length ? `<div class="cele-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>` : ''}
     <div class="label">Session finished</div><h1>${d.length ? `${plural(d.length, 'note')} revised` : 'No attempts saved'}</h1>
-    ${avg != null ? `<p class="muted">Average score ${avg}. Each note has been rescheduled from its score.</p>` : ''}
-    ${d.length ? `<div class="tablewrap"><table><thead><tr><th>Topic</th><th style="text-align:right">Score</th><th>Next</th></tr></thead><tbody>
-      ${d.map(x => `<tr><td><a href="#note-${esc(x.id)}">${esc(x.title)}</a></td><td class="n">${x.score}</td><td>${fmtD(x.nextDue)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${avg != null ? `<p class="muted">${line}${sk.cur > 1 ? ` That's a ${sk.cur}-day streak.` : ''}</p>
+    <div class="figs" style="grid-template-columns:repeat(3,1fr)">
+      <div class="fig"><span class="label">Avg score</span><b>${avg}</b></div>
+      <div class="fig"><span class="label">Moved up</span><b class="mv-up">${upN}</b></div>
+      <div class="fig"><span class="label">Back tomorrow</span><b style="color:${downN ? 'var(--bad)' : 'inherit'}">${downN}</b></div>
+    </div>` : ''}
+    ${d.length ? `<div class="tablewrap"><table><thead><tr><th>Topic</th><th style="text-align:right">Score</th><th>Gap</th><th>Next</th></tr></thead><tbody>
+      ${d.map(x => `<tr><td><a href="#note-${esc(x.id)}">${esc(x.title)}</a></td><td class="n">${x.score}</td><td class="num" style="white-space:nowrap">${mv(x)} ${x.prev}→${x.next}d</td><td>${fmtD(x.nextDue)}</td></tr>`).join('')}</tbody></table></div>` : ''}
     <div class="row"><button class="btn primary" data-act="finish">Back to Today</button>${queue().all.length ? `<button class="btn" data-act="start">Continue with ${queue().all.length} remaining</button>` : ''}</div>
   </div>`;
 }
@@ -1402,7 +1606,7 @@ function saveAttempt() {
   applyAttempt(n, att);
   if (!save()) { n.history.pop(); return; }
   lsDel('recalldesk.recalldraft');
-  S.done.push({ id: n.id, title: n.title, score, nextDue: n.due });
+  S.done.push({ id: n.id, title: n.title, score, nextDue: n.due, prev: att.prevInterval, next: att.nextInterval });
   toast(`Saved · next revision ${fmtD(n.due).toLowerCase()}`);
   nextInSession();
 }
@@ -1446,6 +1650,7 @@ function viewStats() {
     <div class="fig"><span class="label">Last 7 days</span><b>${last7}</b></div>
     <div class="fig"><span class="label">Avg score</span><b>${Math.round(atts.reduce((s, x) => s + x.h.score, 0) / atts.length)}</b></div>
   </div>
+  ${heatmapHTML()}
   <div class="card stack"><div class="row spread"><h3>Recall score over time</h3><span class="small muted">weekly average, last 12 weeks</span></div><div style="overflow-x:auto">${chart}</div></div>
   <div class="grid2">
     <div class="card stack"><h3>Retention by attempt</h3><p class="small muted">Average score on the 1st, 2nd, 3rd… recall of a note. Rising bars mean memories are holding even as gaps grow.</p>
@@ -1476,7 +1681,9 @@ function viewSettings() {
   const s = db.settings, ns = notifState(), trash = db.notes.filter(n => n.deletedAt);
   return `<h1>Settings</h1>
   <div class="card stack"><h3>Appearance</h3>
-    <div class="seg" role="group" aria-label="Theme">${['system', 'light', 'dark'].map(t => `<button class="${s.theme === t ? 'on' : ''}" data-act="theme" data-v="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>
+    <div class="field"><span>Theme</span><div><div class="seg" role="group" aria-label="Theme">${['system', 'light', 'dark'].map(t => `<button class="${s.theme === t ? 'on' : ''}" data-act="theme" data-v="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div></div>
+    <div class="field"><span>Accent colour</span><div class="swatches" role="group" aria-label="Accent colour">${Object.entries(ACCENTS).map(([k, a]) => `<button class="swatch ${s.accent === k ? 'on' : ''}" data-act="accent" data-v="${k}" style="--sw:${a.light[0]}" title="${a.name}" aria-label="${a.name}" aria-pressed="${s.accent === k}"></button>`).join('')}</div></div>
+    <label class="field" style="max-width:340px"><span>Text size · <b id="scale-val">${Math.round(s.textScale * 100)}%</b></span><input type="range" id="set-scale" min="100" max="140" step="10" value="${Math.round(s.textScale * 100)}"></label>
   </div>
   <div class="card stack"><h3>Reminders</h3>
     <div class="row">
@@ -1745,6 +1952,7 @@ document.addEventListener('click', e => {
     }
     /* settings */
     case 'theme': db.settings.theme = v; applyTheme(); save(); render(); break;
+    case 'accent': db.settings.accent = v; applyTheme(); save(); render(); break;
     case 'notif-on':
       Notification.requestPermission().then(p => {
         if (p === 'granted') { db.settings.notify = true; db.settings.lastNotified = ''; save(); toast('Notifications on'); checkReminder(); }
@@ -1803,6 +2011,7 @@ document.addEventListener('input', e => {
       p.innerHTML = `Next revision in <b>${plural(r.next, 'day')}</b> (${parseD(addDays(today(), r.next)).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}). ${esc(r.rule)}`; }
   }
   if (t.id === 'lib-q') { libState.q = t.value; fillLibrary(); }
+  if (t.id === 'set-scale') { document.documentElement.style.setProperty('--scale', +t.value / 100); $('#scale-val').textContent = t.value + '%'; }
 });
 document.addEventListener('change', e => {
   const t = e.target;
@@ -1810,6 +2019,7 @@ document.addEventListener('change', e => {
   if (t.id === 'lib-st') { libState.st = t.value; fillLibrary(); }
   if (t.id === 'lib-type') { libState.type = t.value; fillLibrary(); }
   if (t.id === 'b-skipdup') bulkChanged();
+  if (t.id === 'set-scale') { db.settings.textScale = +t.value / 100; applyTheme(); save(); toast('Text size saved'); }
   if (t.id === 't-show') { S.showTimer = t.checked; $('#t-wrap').hidden = !t.checked; }
   if (t.id === 't-limit') { S.limit = +t.value; }
   if (t.id === 'set-gkey') { if (t.value.trim()) lsSet(GKEY, t.value.trim()); else lsDel(GKEY); toast(t.value.trim() ? 'Key saved on this device' : 'Key removed'); }
@@ -1831,6 +2041,30 @@ document.addEventListener('change', e => {
     rd.readAsText(f);
   }
 });
+/* swipe the revealed answer card on touch screens: right = Got it, left = Missed */
+let swipe = null;
+function endSwipe(commit) {
+  if (!swipe) return;
+  const { c, dx } = swipe; swipe = null;
+  c.classList.remove('dragging');
+  if (commit && Math.abs(dx) > 90) { const b = $(`[data-act=qa-mark][data-v=${dx > 0 ? 'g' : 'm'}]`); if (b) { b.click(); return; } }
+  c.style.transform = ''; delete c.dataset.dir;
+}
+document.addEventListener('pointerdown', e => {
+  const c = e.target.closest('[data-swipe]');
+  if (!c || e.pointerType === 'mouse' || e.target.closest('button,a,textarea,input,select')) return;
+  swipe = { c, x: e.clientX, y: e.clientY, dx: 0 };
+});
+document.addEventListener('pointermove', e => {
+  if (!swipe) return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+  if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { endSwipe(false); return; } // vertical: let the page scroll
+  swipe.dx = dx; swipe.c.classList.add('dragging');
+  swipe.c.style.transform = `translateX(${dx}px) rotate(${(dx / 40).toFixed(1)}deg)`;
+  if (Math.abs(dx) > 50) swipe.c.dataset.dir = dx > 0 ? 'g' : 'm'; else delete swipe.c.dataset.dir;
+});
+document.addEventListener('pointerup', () => endSwipe(true));
+document.addEventListener('pointercancel', () => endSwipe(false));
 function submitWritten() {
   const n = curNote();
   S.recall = ($('#recall')?.value ?? S.recall);
