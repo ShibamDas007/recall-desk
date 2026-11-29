@@ -228,6 +228,10 @@ td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:righ
 .hbar{display:grid;grid-template-columns:80px 1fr 44px;gap:10px;align-items:center;font-size:.85rem}
 .hbar .track{height:10px;background:var(--sunk);border-radius:5px;overflow:hidden}
 .hbar .track i{display:block;height:100%;background:var(--accent)}
+.brow{border-top:1px solid var(--line);padding:9px 2px;display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.brow:first-child{border-top:0}
+.brow .bw{font-weight:700}
+.brow.skip{opacity:.75}
 
 #toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:50;display:flex;flex-direction:column;gap:8px;align-items:center;width:min(92vw,460px);pointer-events:none}
 @media (max-width:700px){#toasts{bottom:calc(80px + env(safe-area-inset-bottom,0px))}}
@@ -793,10 +797,11 @@ let pendingImport = null;
 function render() {
   const h = (location.hash || '#today').slice(1);
   const [v, ...rest] = h.split('-'); const arg = rest.join('-');
-  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v || (v === 'note' && a.dataset.v === 'library') || (v === 'revise' && a.dataset.v === 'today')));
+  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v || (v === 'note' && a.dataset.v === 'library') || (v === 'revise' && a.dataset.v === 'today') || (v === 'bulk' && a.dataset.v === 'add')));
   const m = $('#main');
   let html;
   if (v === 'add') html = viewEdit(null);
+  else if (v === 'bulk') html = viewBulk();
   else if (v === 'edit') html = viewEdit(arg);
   else if (v === 'library') html = viewLibrary();
   else if (v === 'note') html = viewNote(arg);
@@ -806,6 +811,7 @@ function render() {
   else html = viewToday();
   m.innerHTML = `<div class="view stack" style="gap:18px">${html}</div>`;
   if (v === 'library') fillLibrary();
+  if (v === 'bulk') fillBulk();
   afterRender(v);
   updateBadge();
 }
@@ -916,6 +922,7 @@ function viewEdit(id) {
     </div>
 
     <div class="stack" data-group="vocab" ${t === 'vocab' ? '' : 'hidden'}>
+      ${n ? '' : '<p class="small"><a href="#bulk">Have a whole list? Paste many words at once →</a></p>'}
       <div class="grid2">
         <label class="field"><span>Word or phrase</span><input type="text" id="v-word" value="${fv('word')}" placeholder="e.g. Ephemeral" ${af('vocab')}></label>
         <label class="field"><span>Meaning</span><input type="text" id="v-meaning" value="${fv('meaning')}" placeholder="e.g. lasting a very short time (kshanik)"></label>
@@ -996,6 +1003,122 @@ function saveNote(again) {
     toast(id ? 'Note updated' : `Saved. First recall ${fmtD(n.due).toLowerCase()}.`);
     if (again) render(); else go(id ? '#note-' + n.id : '#today');
   }
+}
+
+/* ---- Bulk paste: a whole vocab list → separate vocab cards ----
+   Format: word – meaning, Synonyms: …, Antonyms: …, E.g. …   (one word per line)
+   Synonyms / Antonyms / E.g. may also sit on their own lines under the word. */
+// A field label: a long form + colon or dash, a short form + colon (so the word "Ant – …" stays a word), or "e.g." / "eg.".
+const BULK_LABEL = /(^|[\s,;|(])(?:(synonyms?|antonyms?|opposites?|examples?|sentence)\.?\s*(?::|[–—]|\s-(?=\s))|(syns?|ants?|opp|ex|eg)\.?\s*:|(e\.\s?g\.?|eg\.))\s*/gi;
+function parseVocabEntry(text) {
+  const marks = []; let m;
+  BULK_LABEL.lastIndex = 0;
+  while ((m = BULK_LABEL.exec(text))) {
+    const lab = (m[2] || m[3] || 'eg').toLowerCase();
+    marks.push({ at: m.index + m[1].length, end: m.index + m[0].length,
+      kind: lab.startsWith('syn') ? 'synonyms' : (lab.startsWith('ant') || lab.startsWith('opp')) ? 'antonyms' : 'example' });
+  }
+  const f = { word: '', meaning: '', synonyms: '', antonyms: '', example: '', extra: '' };
+  marks.forEach((mk, i) => {
+    const v = text.slice(mk.end, i + 1 < marks.length ? marks[i + 1].at : text.length);
+    f[mk.kind] = f[mk.kind] ? f[mk.kind] + (mk.kind === 'example' ? ' ' : ', ') + v : v;
+  });
+  const head = text.slice(0, marks.length ? marks[0].at : text.length);
+  const sep = head.match(/\s+-+\s+|\s*[–—]+\s*|\s*[:=]\s*/); // a hyphen only counts with spaces, so "well-being" stays whole
+  if (sep) { f.word = head.slice(0, sep.index); f.meaning = head.slice(sep.index + sep[0].length); } else f.word = head;
+  const tidy = (s, keepDot) => s.replace(/\s+/g, ' ').replace(/^[\s,;|:–—-]+/, '').replace(keepDot ? /[\s,;|]+$/ : /[\s,;|.]+$/, '');
+  ['word', 'meaning', 'synonyms', 'antonyms'].forEach(k => { f[k] = tidy(f[k]); });
+  f.example = tidy(f.example, true);
+  return f;
+}
+function parseVocabList(raw) {
+  const entries = [];
+  String(raw || '').split(/\r?\n/).forEach(line => {
+    const l = line.replace(/\*\*/g, '').replace(/^\s*(?:[-*•▪◦]+|\(?\d+\s*[.)])\s*/, '').trim();
+    if (!l) return;
+    BULK_LABEL.lastIndex = 0; const m = BULK_LABEL.exec(l);
+    if (entries.length && m && m.index === 0) entries[entries.length - 1] += ' ' + l; // "Synonyms: …" line belongs to the word above
+    else entries.push(l);
+  });
+  return entries.map(raw => ({ raw, f: parseVocabEntry(raw) }));
+}
+function bulkRows() {
+  const skipDup = $('#b-skipdup') ? $('#b-skipdup').checked : true;
+  const have = new Set(live().filter(n => n.type === 'vocab' && n.fields).map(n => (n.fields.word || '').toLowerCase()));
+  const seen = new Set();
+  return parseVocabList($('#b-text') ? $('#b-text').value : '').map(r => {
+    const k = r.f.word.toLowerCase(); let st = 'ok';
+    if (!r.f.word || !r.f.meaning) st = 'bad';
+    else if (seen.has(k)) st = 'dup-list';
+    else if (have.has(k) && skipDup) st = 'dup-lib';
+    if (r.f.word) seen.add(k);
+    return { ...r, st, inLib: have.has(k) };
+  });
+}
+function viewBulk() {
+  let d = null; try { d = JSON.parse(lsGet('recalldesk.bulkdraft') || 'null'); } catch (e) { d = null; }
+  d = Object.assign({ text: '', subject: 'English', tags: '', perDay: '', skipDup: true }, d || {});
+  return `<div class="row spread"><h1>Paste a vocab list</h1><a class="btn ghost" href="#add">← One note</a></div>
+  <div class="card stack" id="bulkForm">
+    <label class="field"><span>Your list, one word per line</span><textarea id="b-text" rows="10" data-autofocus spellcheck="false" placeholder="Ephemeral – lasting a very short time, Synonyms: transient, fleeting, Antonyms: permanent, E.g. Fame on social media is often ephemeral.&#10;Abate – to become less intense, Synonyms: subside, wane, Antonyms: intensify">${esc(d.text)}</textarea></label>
+    <p class="small muted">Format: <span class="mono">word – meaning, Synonyms: …, Antonyms: …, E.g. …</span> Only the word and meaning are needed. Also understood: Syn: / Ant: / Example:, a colon or spaced hyphen after the word, numbering or bullets, and Synonyms / Antonyms / E.g. on their own lines under a word.</p>
+    <div class="grid2">
+      <label class="field"><span>Subject</span><input type="text" id="b-subject" list="subjList" value="${esc(d.subject)}"></label>
+      <label class="field"><span>Tags for every card <small>(optional, comma separated)</small></span><input type="text" id="b-tags" value="${esc(d.tags)}" placeholder="e.g. Aman Sir Lec-3"></label>
+    </div>
+    <datalist id="subjList">${subjects().map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+    <div class="row">
+      <label class="field" style="width:210px"><span>New cards per day <small>(optional)</small></span><input type="number" id="b-perday" min="1" max="300" value="${esc(d.perDay)}" placeholder="all tomorrow"></label>
+      <label class="row small" style="gap:6px;align-self:flex-end;padding-bottom:10px"><input type="checkbox" id="b-skipdup" ${d.skipDup ? 'checked' : ''}> Skip words already in the library</label>
+    </div>
+  </div>
+  <div class="card stack" id="b-preview"></div>`;
+}
+function bulkPer() { const v = Math.round(+(($('#b-perday') || {}).value || 0)); return v > 0 ? Math.min(300, v) : 0; }
+function fillBulk() {
+  const box = $('#b-preview'); if (!box) return;
+  const rows = bulkRows(), ok = rows.filter(r => r.st === 'ok'), skipped = rows.length - ok.length;
+  if (!rows.length) { box.innerHTML = '<h3>Preview</h3><p class="small muted">Each card shows here as you paste, so you can check the split before adding.</p>'; return; }
+  const WHY = { bad: 'No meaning found (needs word – meaning). Skipped.', 'dup-list': 'Repeated in this list. Skipped.', 'dup-lib': 'Already in your library. Skipped.' };
+  const per = bulkPer();
+  const dueLine = per && ok.length > per ? `First recalls start tomorrow, ${per} a day, until ${fmtD(addDays(today(), Math.ceil(ok.length / per)))}.` : 'First recall for all of them: tomorrow.';
+  const bits = f => [f.synonyms && `<span><span class="label">Syn</span> ${esc(f.synonyms)}</span>`, f.antonyms && `<span><span class="label">Ant</span> ${esc(f.antonyms)}</span>`, f.example && `<span class="ex">E.g. ${esc(f.example)}</span>`].filter(Boolean).join(' · ');
+  box.innerHTML = `<div class="row spread"><h3>Preview</h3><span class="small muted">${plural(ok.length, 'card')} ready${skipped ? ` · ${skipped} skipped` : ''}</span></div>
+    <div class="list">${rows.map(r => r.st === 'ok'
+      ? `<div class="brow"><div><span class="bw">${esc(r.f.word)}</span> <span class="muted">– ${esc(r.f.meaning)}</span>${r.inLib ? ' <span class="chip" style="color:var(--warn)">also in library</span>' : ''}</div>${bits(r.f) ? `<div class="small">${bits(r.f)}</div>` : ''}</div>`
+      : `<div class="brow skip"><div class="small wrong">${WHY[r.st]}</div><div class="small muted">${esc(r.raw)}</div></div>`).join('')}</div>
+    <div class="row"><button class="btn primary" data-act="bulk-save" ${ok.length ? '' : 'disabled'}>Add ${plural(ok.length, 'card')}</button><span class="small muted">${dueLine}</span></div>`;
+}
+let bulkTimer = null;
+function bulkChanged() {
+  clearTimeout(bulkTimer);
+  bulkTimer = setTimeout(() => {
+    if (!$('#bulkForm')) return;
+    fillBulk();
+    lsSet('recalldesk.bulkdraft', JSON.stringify({ text: $('#b-text').value, subject: $('#b-subject').value, tags: $('#b-tags').value, perDay: $('#b-perday').value, skipDup: $('#b-skipdup').checked }));
+  }, 150);
+}
+function bulkSave() {
+  if (!$('#bulkForm')) return;
+  const subject = $('#b-subject').value.trim();
+  if (!subject) { toast('Subject is needed.', 'bad'); $('#b-subject').focus(); return; }
+  const rows = bulkRows().filter(r => r.st === 'ok');
+  if (!rows.length) { toast('No cards to add yet.', 'bad'); return; }
+  const tags = $('#b-tags').value.split(',').map(s => s.trim()).filter(Boolean), per = bulkPer();
+  const now = new Date().toISOString(), t = today();
+  const made = rows.map((r, i) => {
+    const fields = { word: r.f.word, meaning: r.f.meaning, synonyms: r.f.synonyms, antonyms: r.f.antonyms, example: r.f.example, extra: '' };
+    return { id: uid() + i.toString(36), type: 'vocab', subject, title: fields.word, fields, content: cardContent('vocab', fields), tags, questions: '',
+      createdAt: now, updatedAt: now, interval: 1, due: addDays(t, 1 + (per ? Math.floor(i / per) : 0)), lapses: 0, history: [], deletedAt: null };
+  });
+  db.notes.push(...made);
+  db.settings.lastSubject = subject;
+  clearTimeout(bulkTimer);
+  if (!save()) { db.notes.splice(db.notes.length - made.length, made.length); return; }
+  lsDel('recalldesk.bulkdraft');
+  toast(`Added ${plural(made.length, 'vocab card')}. First recall tomorrow.`);
+  libState = { q: '', subj: subject, st: '', type: 'vocab' };
+  go('#library');
 }
 
 /* ---- Library ---- */
@@ -1496,6 +1619,7 @@ document.addEventListener('click', e => {
     case 'practise': startSession([id]); break;
     case 'load-examples': loadExamples(); break;
     case 'save-add': saveNote(true); break;
+    case 'bulk-save': bulkSave(); break;
     case 'schedule-extra': {
       const d = $('#extra-date').value; if (!d) return;
       if (d >= n.due) { toast(`Already due ${fmtD(n.due).toLowerCase()}, which is the same or sooner.`); return; }
@@ -1653,6 +1777,7 @@ document.addEventListener('submit', e => { if (e.target.id === 'noteForm') { e.p
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
     if ($('#noteForm')) { e.preventDefault(); saveNote(false); }
+    else if ($('#bulkForm')) { e.preventDefault(); bulkSave(); }
     else if (S && S.phase === 'written') { e.preventDefault(); submitWritten(); }
     else if (S && S.phase === 'qa' && !S.qa[S.qi].revealed) { e.preventDefault(); qaSubmit(); }
     return;
@@ -1665,6 +1790,7 @@ let draftTimer = null;
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.closest('#noteForm') && !$('#noteForm').dataset.id) noteDraftSoon();
+  if (t.closest('#bulkForm')) bulkChanged();
   if (t.id === 'recall' && S) { S.recall = t.value; clearTimeout(draftTimer); draftTimer = setTimeout(() => lsSet('recalldesk.recalldraft', JSON.stringify({ id: curNote().id, text: t.value })), 400); }
   if (t.id === 'qa-ans' && S) S.qa[S.qi].ans = t.value;
   if (t.dataset.res && S && S.res) S.res[t.dataset.res] = t.value;
@@ -1683,6 +1809,7 @@ document.addEventListener('change', e => {
   if (t.id === 'lib-subj') { libState.subj = t.value; fillLibrary(); }
   if (t.id === 'lib-st') { libState.st = t.value; fillLibrary(); }
   if (t.id === 'lib-type') { libState.type = t.value; fillLibrary(); }
+  if (t.id === 'b-skipdup') bulkChanged();
   if (t.id === 't-show') { S.showTimer = t.checked; $('#t-wrap').hidden = !t.checked; }
   if (t.id === 't-limit') { S.limit = +t.value; }
   if (t.id === 'set-gkey') { if (t.value.trim()) lsSet(GKEY, t.value.trim()); else lsDel(GKEY); toast(t.value.trim() ? 'Key saved on this device' : 'Key removed'); }
@@ -1719,7 +1846,7 @@ function qaSubmit() {
 }
 window.addEventListener('hashchange', () => { editingEval = null; render(); window.scrollTo(0, 0); });
 window.addEventListener('storage', e => { if (e.key === KEY && !S) { load(); render(); } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkReminder(); if (!S && !$('#noteForm') && !(location.hash.startsWith('#settings') && pendingImport)) render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkReminder(); if (!S && !$('#noteForm') && !$('#bulkForm') && !(location.hash.startsWith('#settings') && pendingImport)) render(); } });
 
 /* ============ boot ============ */
 load();
@@ -1730,7 +1857,7 @@ render();
 if (db.settings.ai && !useGemini() && navigator.onLine) loadPuter().catch(() => {}); // preload so sign-in popups open straight from the click
 setInterval(checkReminder, 30000); checkReminder();
 let lastDay = today();
-setInterval(() => { if (today() !== lastDay) { lastDay = today(); if (!S && !$('#noteForm')) render(); } }, 60000);
+setInterval(() => { if (today() !== lastDay) { lastDay = today(); if (!S && !$('#noteForm') && !$('#bulkForm')) render(); } }, 60000);
 </script>
 </body>
 </html>
